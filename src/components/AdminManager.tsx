@@ -88,7 +88,7 @@ export function AdminManager() {
       return;
     }
     setActing(userId);
-    const { error } = await supabase.from('user_roles').delete().eq('user_id', userId);
+    const { error } = await supabase.rpc('delete_user', { _user_id: userId });
     if (error) {
       toast.error('Failed to delete user');
     } else {
