@@ -112,6 +112,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_user: { Args: { _user_id: string }; Returns: undefined }
       get_all_users: {
         Args: never
         Returns: {
