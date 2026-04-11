@@ -1,11 +1,15 @@
 import { useApp } from '@/context/AppContext';
-import { generateSlots, formatSlotRange, SHIFTS } from '@/lib/shifts';
+import { generateSlots, formatSlotRange } from '@/lib/shifts';
 import { motion } from 'framer-motion';
 import { User, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 
-export function ScheduleView() {
+interface ScheduleViewProps {
+  allowDelete?: boolean;
+}
+
+export function ScheduleView({ allowDelete = false }: ScheduleViewProps) {
   const { requests, activeShift, deleteRequest } = useApp();
   const today = new Date().toISOString().split('T')[0];
   const slots = generateSlots(activeShift);
@@ -58,14 +62,16 @@ export function ScheduleView() {
                   <User className="w-3.5 h-3.5" />
                   <span>{emp.employeeName}</span>
                 </div>
-                <button
-                  onClick={() => handleDelete(emp.id, emp.employeeName)}
-                  disabled={deleting === emp.id}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                  title="Remove from slot"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                {allowDelete && (
+                  <button
+                    onClick={() => handleDelete(emp.id, emp.employeeName)}
+                    disabled={deleting === emp.id}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                    title="Remove from slot"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             ))}
           </div>

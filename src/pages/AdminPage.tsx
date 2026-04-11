@@ -192,7 +192,7 @@ export default function AdminPage() {
                 <CardDescription>Today's confirmed lunch schedule</CardDescription>
               </CardHeader>
               <CardContent>
-                <ScheduleView />
+                <ScheduleView allowDelete />
               </CardContent>
             </Card>
           </TabsContent>
