@@ -11,6 +11,7 @@ interface AppState {
   rejectRequest: (id: string) => Promise<void>;
   bulkApprove: () => Promise<void>;
   resetSchedule: () => Promise<void>;
+  deleteRequest: (id: string) => Promise<void>;
   getSlotCount: (lunchTime: string) => number;
   employees: string[];
   addEmployee: (name: string) => Promise<void>;
@@ -225,6 +226,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await supabase.from('lunch_requests').update({ status: 'rejected' }).eq('id', id);
   }, []);
 
+  const deleteRequest = useCallback(async (id: string) => {
+    await supabase.from('lunch_requests').delete().eq('id', id);
+  }, []);
+
   const resetSchedule = useCallback(async () => {
     await supabase.from('lunch_requests').delete().eq('date', today);
   }, [today]);
@@ -255,7 +260,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppContext.Provider value={{
       activeShift, setActiveShift,
       requests, addRequest, approveRequest, rejectRequest, bulkApprove,
-      resetSchedule, getSlotCount,
+      resetSchedule, deleteRequest, getSlotCount,
       employees, addEmployee, updateEmployee, deleteEmployee,
       loading,
       spreadsheetId, setSpreadsheetId,

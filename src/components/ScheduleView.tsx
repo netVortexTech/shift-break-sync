@@ -1,16 +1,30 @@
 import { useApp } from '@/context/AppContext';
 import { generateSlots, formatSlotRange, SHIFTS } from '@/lib/shifts';
 import { motion } from 'framer-motion';
-import { User } from 'lucide-react';
+import { User, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { useState } from 'react';
 
 export function ScheduleView() {
-  const { requests, activeShift } = useApp();
+  const { requests, activeShift, deleteRequest } = useApp();
   const today = new Date().toISOString().split('T')[0];
   const slots = generateSlots(activeShift);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   const approved = requests.filter(
     r => r.status === 'approved' && r.shift === activeShift && r.date === today
   );
+
+  const handleDelete = async (id: string, name: string) => {
+    setDeleting(id);
+    try {
+      await deleteRequest(id);
+      toast.success(`${name} removed from slot`);
+    } catch {
+      toast.error('Failed to remove');
+    }
+    setDeleting(null);
+  };
 
   const slotGroups = slots.map(slot => {
     const range = formatSlotRange(slot);
@@ -39,9 +53,19 @@ export function ScheduleView() {
           <p className="font-heading font-semibold text-sm mb-2 text-foreground">{group.range}</p>
           <div className="space-y-1">
             {group.employees.map(emp => (
-              <div key={emp.id} className="flex items-center gap-2 text-sm text-muted-foreground">
-                <User className="w-3.5 h-3.5" />
-                <span>{emp.employeeName}</span>
+              <div key={emp.id} className="flex items-center justify-between gap-2 text-sm text-muted-foreground group">
+                <div className="flex items-center gap-2">
+                  <User className="w-3.5 h-3.5" />
+                  <span>{emp.employeeName}</span>
+                </div>
+                <button
+                  onClick={() => handleDelete(emp.id, emp.employeeName)}
+                  disabled={deleting === emp.id}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                  title="Remove from slot"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
             ))}
           </div>
