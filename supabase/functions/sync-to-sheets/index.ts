@@ -408,6 +408,10 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Require authenticated admin caller
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   try {
     const saKeyJson = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_KEY');
     if (!saKeyJson) {
