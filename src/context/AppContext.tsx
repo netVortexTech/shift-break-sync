@@ -146,12 +146,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addRequest = useCallback(async (employeeName: string, lunchTime: string) => {
+    // Night shift requests are filed on the next calendar day
+    const requestDate = getShiftDate(activeShift);
     // Delete any existing rejected request for same slot so the unique constraint won't block re-submission
     await supabase.from('lunch_requests').delete()
       .eq('employee_name', employeeName)
       .eq('shift', activeShift)
       .eq('lunch_time', lunchTime)
-      .eq('date', today)
+      .eq('date', requestDate)
       .eq('status', 'rejected');
 
     const { error } = await supabase.from('lunch_requests').insert({
@@ -159,10 +161,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       shift: activeShift,
       lunch_time: lunchTime,
       status: 'pending',
-      date: today,
+      date: requestDate,
     });
     if (error) throw new Error(error.message);
-  }, [activeShift, today]);
+  }, [activeShift]);
 
   const getResolvedSheetId = useCallback(() => {
     let sheetId = spreadsheetId;
