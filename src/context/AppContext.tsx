@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { LunchRequest, ShiftName, MAX_PER_SLOT } from '@/types/lunch';
 import { supabase } from '@/integrations/supabase/client';
+import { getShiftDate } from '@/lib/shifts';
 
 interface AppState {
   activeShift: ShiftName;
