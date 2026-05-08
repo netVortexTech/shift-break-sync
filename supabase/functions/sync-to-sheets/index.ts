@@ -164,28 +164,39 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
     return;
   }
 
-  // Filter to today's date only
+  // We rebuild the formatted sheets for today AND tomorrow (night-shift records live on tomorrow's date).
   const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const ymd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const targetDates = [ymd(now), ymd(tomorrow)];
 
-  const todayRecords = records.filter(row => {
-    const rowDate = (row[0] || '').trim();
-    return rowDate === todayStr;
-  });
+  for (const targetDate of targetDates) {
+    await renderDateSheet(spreadsheetId, accessToken, records, targetDate);
+  }
+}
 
-  if (todayRecords.length === 0) {
-    console.log('No records found for today in RAW_DATA');
+async function renderDateSheet(
+  spreadsheetId: string,
+  accessToken: string,
+  records: string[][],
+  targetDate: string,
+) {
+  const dateRecords = records.filter(row => (row[0] || '').trim() === targetDate);
+  if (dateRecords.length === 0) {
+    console.log(`No records for ${targetDate}, skipping sheet render`);
     return;
   }
 
-  // 2. GROUP by shift and time
+  // GROUP by shift and time
   const grouped: Record<string, Record<string, string[]>> = {
+    night: {},
     morning: {},
     afternoon: {},
-    night: {},
   };
 
-  for (const row of todayRecords) {
+  for (const row of dateRecords) {
     const shift = normalizeShift(row[1]);
     const name = row[2] || '';
     const time = row[3] || '';
@@ -196,23 +207,21 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
     if (!grouped[shift][time]) {
       grouped[shift][time] = [];
     }
-    // Avoid duplicate names in the same slot
     if (!grouped[shift][time].includes(name)) {
       grouped[shift][time].push(name);
     }
   }
 
-  // 3. FORMAT each shift section — track row positions for styling
+  // FORMAT each shift section — track row positions for styling
   interface ShiftSection { titleRow: number; headerRow: number; dataStartRow: number; dataEndRow: number; shift: string; }
   const sections: ShiftSection[] = [];
   let currentRow = 0;
-  const SPACER_ROWS = 3; // visible gap between shifts
+  const SPACER_ROWS = 3;
 
   function formatShift(title: string, shiftKey: string, shiftData: Record<string, string[]>) {
     const output: string[][] = [];
     const sortedTimes = Object.keys(shiftData).sort();
 
-    // Skip entirely empty shifts
     if (sortedTimes.length === 0) return output;
 
     const titleRow = currentRow;
@@ -230,7 +239,6 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
     }
     const dataEndRow = currentRow;
 
-    // Add spacer rows for visual separation
     for (let s = 0; s < SPACER_ROWS; s++) {
       output.push(['']);
       currentRow++;
@@ -240,22 +248,21 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
     return output;
   }
 
+  // Order: Night first (night shift carries into the next day), then Morning, then Afternoon.
   const finalData = [
+    ...formatShift('Night Shift', 'night', grouped.night),
     ...formatShift('Morning Shift', 'morning', grouped.morning),
     ...formatShift('Afternoon Shift', 'afternoon', grouped.afternoon),
-    ...formatShift('Night Shift', 'night', grouped.night),
   ];
 
   if (finalData.length === 0) {
-    console.log('No shift data to write');
+    console.log(`No shift data to write for ${targetDate}`);
     return;
   }
 
-  // 4. WRITE to today's formatted sheet
-  const sheetName = getTodaySheetName();
+  // WRITE to the date's formatted sheet
+  const sheetName = sheetNameForDate(targetDate);
   await ensureSheetExists(spreadsheetId, sheetName, accessToken);
-
-  // Clear existing content and formatting
   await clearSheet(spreadsheetId, sheetName, accessToken);
 
   // Unmerge all cells first to avoid conflicts
@@ -279,7 +286,6 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
 
   const encodedSheet = encodeURIComponent(sheetName);
 
-  // Write new data
   const writeRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodedSheet}!A1?valueInputOption=RAW`,
     {
@@ -297,7 +303,7 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
 
   console.log(`Schedule view written to "${sheetName}" sheet`);
 
-  // 5. APPLY FORMATTING
+  // APPLY FORMATTING
   const sheetId = await getSheetId(spreadsheetId, sheetName, accessToken);
   if (sheetId === null) {
     console.error('Could not find sheetId for formatting');
@@ -306,7 +312,6 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
 
   const c = (r: number, g: number, b: number) => ({ red: r, green: g, blue: b });
 
-  // Color palette
   const shiftColors: Record<string, { title: ReturnType<typeof c>; headerBg: ReturnType<typeof c>; dataBg: ReturnType<typeof c>; timeBg: ReturnType<typeof c> }> = {
     morning: {
       title: c(1, 0.84, 0.4),
@@ -355,23 +360,17 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
     const colors = shiftColors[section.shift];
     if (!colors) continue;
 
-    // Shift title row — bold, large, shift color bg, white text
     formatRequests.push(cellFormat(section.titleRow, section.titleRow + 1, 0, 4, colors.title, true, 14, c(1, 1, 1)));
-    // Merge title across columns
     formatRequests.push({ mergeCells: { range: { sheetId, startRowIndex: section.titleRow, endRowIndex: section.titleRow + 1, startColumnIndex: 0, endColumnIndex: 4 }, mergeType: 'MERGE_ALL' } });
 
-    // Column header row (Time Slot, Agent 1-3) — bold, header bg
     formatRequests.push(cellFormat(section.headerRow, section.headerRow + 1, 0, 4, colors.headerBg, true, 11));
 
     if (section.dataEndRow > section.dataStartRow) {
-      // Time slot column (col A) — distinct time bg
       formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 0, 1, colors.timeBg, true, 10));
-      // Agent columns (cols B-D) — light data bg
       formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 1, 4, colors.dataBg, false, 10));
     }
   }
 
-  // Set column widths — Time Slot narrower, Agent columns wider for long names
   formatRequests.push({
     updateDimensionProperties: {
       range: { sheetId, dimension: 'COLUMNS', startIndex: 0, endIndex: 1 },
