@@ -245,17 +245,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetSchedule = useCallback(async () => {
-    await supabase.from('lunch_requests').delete().eq('date', today);
-  }, [today]);
+    // Wipe both today's day-shifts and tomorrow's night-shift records
+    await supabase.from('lunch_requests').delete().in('date', [today, tomorrow]);
+  }, [today, tomorrow]);
 
   const getSlotCount = useCallback((lunchTime: string) => {
     return requests.filter(r =>
       r.lunchTime === lunchTime &&
       r.shift === activeShift &&
-      r.date === today &&
+      r.date === shiftDate &&
       (r.status === 'approved' || r.status === 'pending')
     ).length;
-  }, [requests, activeShift, today]);
+  }, [requests, activeShift, shiftDate]);
 
   // Employee CRUD
   const addEmployee = useCallback(async (name: string) => {
