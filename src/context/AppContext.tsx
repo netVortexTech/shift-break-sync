@@ -37,6 +37,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [slotsVisible, setSlotsVisibleLocal] = useState(false);
 
   const today = new Date().toISOString().split('T')[0];
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  // Effective date for the currently active shift (night shift = tomorrow).
+  const shiftDate = getShiftDate(activeShift);
 
   // Load employees
   useEffect(() => {
