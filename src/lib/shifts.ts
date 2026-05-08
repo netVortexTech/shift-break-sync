@@ -1,10 +1,22 @@
 import { Shift, ShiftName, TimeSlot } from '@/types/lunch';
 
+// Order matters: Night first (it carries into the next day), then Morning, then Afternoon.
 export const SHIFTS: Record<ShiftName, Shift> = {
+  night: { name: 'night', label: 'Night Shift', startHour: 0, endHour: 8 },
   morning: { name: 'morning', label: 'Morning Shift', startHour: 8, endHour: 16 },
   afternoon: { name: 'afternoon', label: 'Afternoon Shift', startHour: 16, endHour: 24 },
-  night: { name: 'night', label: 'Night Shift', startHour: 0, endHour: 8 },
 };
+
+/**
+ * The "operating date" for a shift.
+ * - morning / afternoon: today
+ * - night: tomorrow (because the night shift runs 00:00–08:00 of the *next* calendar day)
+ */
+export function getShiftDate(shift: ShiftName, base: Date = new Date()): string {
+  const d = new Date(base);
+  if (shift === 'night') d.setDate(d.getDate() + 1);
+  return d.toISOString().split('T')[0];
+}
 
 export function generateSlots(shiftName: ShiftName): TimeSlot[] {
   const shift = SHIFTS[shiftName];
