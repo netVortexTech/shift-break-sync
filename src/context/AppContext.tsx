@@ -197,7 +197,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [spreadsheetId, requests, syncToSheets]);
 
   const bulkApprove = useCallback(async () => {
-    const pending = requests.filter(r => r.status === 'pending' && r.shift === activeShift && r.date === today);
+    const pending = requests.filter(r => r.status === 'pending' && r.shift === activeShift && r.date === shiftDate);
     if (pending.length === 0) return;
 
     const ids = pending.map(r => r.id);
@@ -207,7 +207,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const rows = pending.map(r => [r.date, r.shift, r.employeeName, r.lunchTime, 'approved', new Date().toISOString()]);
       await syncToSheets(rows);
     }
-  }, [requests, activeShift, today, spreadsheetId, syncToSheets]);
+  }, [requests, activeShift, shiftDate, spreadsheetId, syncToSheets]);
 
   const setSpreadsheetId = useCallback(async (id: string) => {
     setSpreadsheetIdLocal(id);
