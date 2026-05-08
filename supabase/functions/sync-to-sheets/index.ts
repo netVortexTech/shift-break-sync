@@ -76,11 +76,12 @@ async function getAccessToken(serviceAccount: { client_email: string; private_ke
   return tokenData.access_token as string;
 }
 
-function getTodaySheetName(): string {
-  const now = new Date();
+function sheetNameForDate(dateStr: string): string {
+  // dateStr is YYYY-MM-DD; build a stable "Month Day" sheet name without timezone shifts.
   const months = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
-  return `${months[now.getMonth()]} ${now.getDate()}`;
+  const [, m, d] = dateStr.split('-').map(Number) as unknown as [number, number, number];
+  return `${months[m - 1]} ${d}`;
 }
 
 function normalizeShift(raw: string): string {
