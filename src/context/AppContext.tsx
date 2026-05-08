@@ -88,10 +88,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  // Load requests for today
+  // Load requests for today AND tomorrow (night shift records live on tomorrow's date)
   useEffect(() => {
     setLoading(true);
-    supabase.from('lunch_requests').select('*').eq('date', today).then(({ data }) => {
+    supabase.from('lunch_requests').select('*').in('date', [today, tomorrow]).then(({ data }) => {
       if (data) {
         setRequests(data.map(r => ({
           id: r.id,
@@ -109,7 +109,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const channel = supabase.channel('requests-changes')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'lunch_requests' }, (payload) => {
         const r = payload.new as any;
-        if (r.date === today) {
+        if (r.date === today || r.date === tomorrow) {
           setRequests(prev => {
             if (prev.some(p => p.id === r.id)) return prev;
             return [...prev, {
@@ -138,7 +138,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [today]);
+  }, [today, tomorrow]);
 
   const setActiveShift = useCallback(async (s: ShiftName) => {
     setActiveShiftLocal(s);
