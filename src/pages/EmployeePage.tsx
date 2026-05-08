@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { UtensilsCrossed, CalendarCheck, Send, Shield, EyeOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getShiftDate } from '@/lib/shifts';
 
 export default function EmployeePage() {
   const { employees, activeShift, addRequest, requests, slotsVisible } = useApp();
@@ -17,7 +18,7 @@ export default function EmployeePage() {
   const [selectedSlot, setSelectedSlot] = useState('');
   const [search, setSearch] = useState('');
 
-  const today = new Date().toISOString().split('T')[0];
+  const shiftDate = getShiftDate(activeShift);
 
   // Filter employees based on search input
   const filteredEmployees = employees.filter(name =>
@@ -28,7 +29,7 @@ export default function EmployeePage() {
     r =>
       r.employeeName === selectedEmployee &&
       r.shift === activeShift &&
-      r.date === today &&
+      r.date === shiftDate &&
       r.status !== 'rejected'
   );
 

@@ -1,15 +1,15 @@
 import { useApp } from '@/context/AppContext';
-import { SHIFTS } from '@/lib/shifts';
+import { SHIFTS, getShiftDate } from '@/lib/shifts';
 import { Button } from '@/components/ui/button';
 import { Check, X, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export function PendingRequests() {
   const { requests, approveRequest, rejectRequest, activeShift } = useApp();
-  const today = new Date().toISOString().split('T')[0];
+  const shiftDate = getShiftDate(activeShift);
 
   const pending = requests.filter(
-    r => r.status === 'pending' && r.shift === activeShift && r.date === today
+    r => r.status === 'pending' && r.shift === activeShift && r.date === shiftDate
   );
 
   if (pending.length === 0) {

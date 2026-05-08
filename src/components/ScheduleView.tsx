@@ -1,5 +1,5 @@
 import { useApp } from '@/context/AppContext';
-import { generateSlots, formatSlotRange } from '@/lib/shifts';
+import { generateSlots, formatSlotRange, getShiftDate } from '@/lib/shifts';
 import { motion } from 'framer-motion';
 import { User, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,12 +11,12 @@ interface ScheduleViewProps {
 
 export function ScheduleView({ allowDelete = false }: ScheduleViewProps) {
   const { requests, activeShift, deleteRequest } = useApp();
-  const today = new Date().toISOString().split('T')[0];
+  const shiftDate = getShiftDate(activeShift);
   const slots = generateSlots(activeShift);
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const approved = requests.filter(
-    r => r.status === 'approved' && r.shift === activeShift && r.date === today
+    r => r.status === 'approved' && r.shift === activeShift && r.date === shiftDate
   );
 
   const handleDelete = async (id: string, name: string) => {

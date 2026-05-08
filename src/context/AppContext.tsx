@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { LunchRequest, ShiftName, MAX_PER_SLOT } from '@/types/lunch';
 import { supabase } from '@/integrations/supabase/client';
+import { getShiftDate } from '@/lib/shifts';
 
 interface AppState {
   activeShift: ShiftName;
@@ -36,6 +37,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [slotsVisible, setSlotsVisibleLocal] = useState(false);
 
   const today = new Date().toISOString().split('T')[0];
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  // Effective date for the currently active shift (night shift = tomorrow).
+  const shiftDate = getShiftDate(activeShift);
 
   // Load employees
   useEffect(() => {
@@ -84,10 +88,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  // Load requests for today
+  // Load requests for today AND tomorrow (night shift records live on tomorrow's date)
   useEffect(() => {
     setLoading(true);
-    supabase.from('lunch_requests').select('*').eq('date', today).then(({ data }) => {
+    supabase.from('lunch_requests').select('*').in('date', [today, tomorrow]).then(({ data }) => {
       if (data) {
         setRequests(data.map(r => ({
           id: r.id,
@@ -105,7 +109,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const channel = supabase.channel('requests-changes')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'lunch_requests' }, (payload) => {
         const r = payload.new as any;
-        if (r.date === today) {
+        if (r.date === today || r.date === tomorrow) {
           setRequests(prev => {
             if (prev.some(p => p.id === r.id)) return prev;
             return [...prev, {
@@ -134,7 +138,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [today]);
+  }, [today, tomorrow]);
 
   const setActiveShift = useCallback(async (s: ShiftName) => {
     setActiveShiftLocal(s);
@@ -142,12 +146,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addRequest = useCallback(async (employeeName: string, lunchTime: string) => {
+    // Night shift requests are filed on the next calendar day
+    const requestDate = getShiftDate(activeShift);
     // Delete any existing rejected request for same slot so the unique constraint won't block re-submission
     await supabase.from('lunch_requests').delete()
       .eq('employee_name', employeeName)
       .eq('shift', activeShift)
       .eq('lunch_time', lunchTime)
-      .eq('date', today)
+      .eq('date', requestDate)
       .eq('status', 'rejected');
 
     const { error } = await supabase.from('lunch_requests').insert({
@@ -155,10 +161,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       shift: activeShift,
       lunch_time: lunchTime,
       status: 'pending',
-      date: today,
+      date: requestDate,
     });
     if (error) throw new Error(error.message);
-  }, [activeShift, today]);
+  }, [activeShift]);
 
   const getResolvedSheetId = useCallback(() => {
     let sheetId = spreadsheetId;
@@ -191,7 +197,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [spreadsheetId, requests, syncToSheets]);
 
   const bulkApprove = useCallback(async () => {
-    const pending = requests.filter(r => r.status === 'pending' && r.shift === activeShift && r.date === today);
+    const pending = requests.filter(r => r.status === 'pending' && r.shift === activeShift && r.date === shiftDate);
     if (pending.length === 0) return;
 
     const ids = pending.map(r => r.id);
@@ -201,7 +207,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const rows = pending.map(r => [r.date, r.shift, r.employeeName, r.lunchTime, 'approved', new Date().toISOString()]);
       await syncToSheets(rows);
     }
-  }, [requests, activeShift, today, spreadsheetId, syncToSheets]);
+  }, [requests, activeShift, shiftDate, spreadsheetId, syncToSheets]);
 
   const setSpreadsheetId = useCallback(async (id: string) => {
     setSpreadsheetIdLocal(id);
@@ -218,17 +224,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw new Error('No spreadsheet ID configured');
     }
     const sheetId = getResolvedSheetId();
-    // Send all approved requests for today as rows to trigger regeneration
-    const approved = requests.filter(r => r.status === 'approved' && r.date === today);
+    // Send all approved requests for today + tomorrow as rows to trigger regeneration
+    const approved = requests.filter(r => r.status === 'approved' && (r.date === today || r.date === tomorrow));
     const rows = approved.length > 0
       ? approved.map(r => [r.date, r.shift, r.employeeName, r.lunchTime, 'approved', r.timestamp])
       : [[today, 'morning', '_regenerate_', '00:00 – 00:30', 'approved', new Date().toISOString()]];
-    
+
     const { error } = await supabase.functions.invoke('sync-to-sheets', {
       body: { spreadsheetId: sheetId, rows },
     });
     if (error) throw error;
-  }, [spreadsheetId, getResolvedSheetId, requests, today]);
+  }, [spreadsheetId, getResolvedSheetId, requests, today, tomorrow]);
 
   const rejectRequest = useCallback(async (id: string) => {
     await supabase.from('lunch_requests').update({ status: 'rejected' }).eq('id', id);
@@ -239,17 +245,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetSchedule = useCallback(async () => {
-    await supabase.from('lunch_requests').delete().eq('date', today);
-  }, [today]);
+    // Wipe both today's day-shifts and tomorrow's night-shift records
+    await supabase.from('lunch_requests').delete().in('date', [today, tomorrow]);
+  }, [today, tomorrow]);
 
   const getSlotCount = useCallback((lunchTime: string) => {
     return requests.filter(r =>
       r.lunchTime === lunchTime &&
       r.shift === activeShift &&
-      r.date === today &&
+      r.date === shiftDate &&
       (r.status === 'approved' || r.status === 'pending')
     ).length;
-  }, [requests, activeShift, today]);
+  }, [requests, activeShift, shiftDate]);
 
   // Employee CRUD
   const addEmployee = useCallback(async (name: string) => {

@@ -5,7 +5,7 @@ import { PendingRequests } from '@/components/PendingRequests';
 import { ScheduleView } from '@/components/ScheduleView';
 import { EmployeeManager } from '@/components/EmployeeManager';
 import { AdminManager } from '@/components/AdminManager';
-import { SHIFTS } from '@/lib/shifts';
+import { SHIFTS, getShiftDate } from '@/lib/shifts';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
@@ -24,9 +24,9 @@ export default function AdminPage() {
   const [regenerating, setRegenerating] = useState(false);
 
   useEffect(() => { setSheetInput(spreadsheetId); }, [spreadsheetId]);
-  const today = new Date().toISOString().split('T')[0];
+  const shiftDate = getShiftDate(activeShift);
 
-  const todayRequests = requests.filter(r => r.date === today && r.shift === activeShift);
+  const todayRequests = requests.filter(r => r.date === shiftDate && r.shift === activeShift);
   const pendingCount = todayRequests.filter(r => r.status === 'pending').length;
   const approvedCount = todayRequests.filter(r => r.status === 'approved').length;
 
