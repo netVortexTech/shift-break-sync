@@ -224,17 +224,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw new Error('No spreadsheet ID configured');
     }
     const sheetId = getResolvedSheetId();
-    // Send all approved requests for today as rows to trigger regeneration
-    const approved = requests.filter(r => r.status === 'approved' && r.date === today);
+    // Send all approved requests for today + tomorrow as rows to trigger regeneration
+    const approved = requests.filter(r => r.status === 'approved' && (r.date === today || r.date === tomorrow));
     const rows = approved.length > 0
       ? approved.map(r => [r.date, r.shift, r.employeeName, r.lunchTime, 'approved', r.timestamp])
       : [[today, 'morning', '_regenerate_', '00:00 – 00:30', 'approved', new Date().toISOString()]];
-    
+
     const { error } = await supabase.functions.invoke('sync-to-sheets', {
       body: { spreadsheetId: sheetId, rows },
     });
     if (error) throw error;
-  }, [spreadsheetId, getResolvedSheetId, requests, today]);
+  }, [spreadsheetId, getResolvedSheetId, requests, today, tomorrow]);
 
   const rejectRequest = useCallback(async (id: string) => {
     await supabase.from('lunch_requests').update({ status: 'rejected' }).eq('id', id);
