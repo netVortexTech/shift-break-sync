@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { generateSlots, formatSlotRange } from '@/lib/shifts';
-import { MAX_PER_SLOT } from '@/types/lunch';
+
 import { motion } from 'framer-motion';
 import { Clock, Users, Check } from 'lucide-react';
 
@@ -11,8 +11,9 @@ interface SlotGridProps {
 }
 
 export function SlotGrid({ onSelect, disabled }: SlotGridProps) {
-  const { activeShift, getSlotCount } = useApp();
+  const { activeShift, getSlotCount, getMaxPerSlot } = useApp();
   const slots = generateSlots(activeShift);
+  const maxPerSlot = getMaxPerSlot(activeShift);
   const [selectedRange, setSelectedRange] = useState<string | null>(null);
 
   const handleSelect = (range: string) => {
@@ -25,7 +26,7 @@ export function SlotGrid({ onSelect, disabled }: SlotGridProps) {
       {slots.map((slot, i) => {
         const range = formatSlotRange(slot);
         const count = getSlotCount(range);
-        const remaining = MAX_PER_SLOT - count;
+        const remaining = maxPerSlot - count;
         const isFull = remaining <= 0;
         const isWarning = remaining === 1;
         const isSelected = selectedRange === range;

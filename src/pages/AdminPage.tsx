@@ -12,13 +12,14 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { Shield, RotateCcw, ClipboardList, CalendarCheck, Link as LinkIcon, FileSpreadsheet, LogOut, CheckCheck, Users, Eye, EyeOff, Home, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Shield, RotateCcw, ClipboardList, CalendarCheck, Link as LinkIcon, FileSpreadsheet, LogOut, CheckCheck, Users, Eye, EyeOff, Home, ShieldCheck, RefreshCw, UsersRound, Minus, Plus } from 'lucide-react';
+import type { ShiftName } from '@/types/lunch';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function AdminPage() {
-  const { activeShift, resetSchedule, requests, spreadsheetId, setSpreadsheetId, bulkApprove, slotsVisible, setSlotsVisible, regenerateSheet } = useApp();
+  const { activeShift, resetSchedule, requests, spreadsheetId, setSpreadsheetId, bulkApprove, slotsVisible, setSlotsVisible, regenerateSheet, maxPerSlot, setMaxPerSlot } = useApp();
   const { signOut } = useAuth();
   const [sheetInput, setSheetInput] = useState(spreadsheetId);
   const [regenerating, setRegenerating] = useState(false);
@@ -198,7 +199,55 @@ export default function AdminPage() {
           </TabsContent>
 
           {/* Settings Tab */}
-          <TabsContent value="settings" className="mt-4">
+          <TabsContent value="settings" className="mt-4 space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <UsersRound className="w-5 h-5 text-primary" />
+                  Slot Capacity
+                </CardTitle>
+                <CardDescription>
+                  Maximum people allowed per 30-minute slot for each shift (1–10). Applies to new bookings; existing approved entries are kept.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {(['night', 'morning', 'afternoon'] as ShiftName[]).map(shift => {
+                  const value = maxPerSlot[shift];
+                  const update = async (next: number) => {
+                    const clamped = Math.min(10, Math.max(1, next));
+                    if (clamped === value) return;
+                    try {
+                      await setMaxPerSlot(shift, clamped);
+                      toast.success(`${SHIFTS[shift].label}: ${clamped} per slot`);
+                    } catch {
+                      toast.error('Failed to update capacity');
+                    }
+                  };
+                  return (
+                    <div key={shift} className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-card">
+                      <span className="text-sm font-medium">{SHIFTS[shift].label}</span>
+                      <div className="flex items-center gap-2">
+                        <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => update(value - 1)} disabled={value <= 1}>
+                          <Minus className="w-3.5 h-3.5" />
+                        </Button>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={value}
+                          onChange={e => update(parseInt(e.target.value, 10) || 1)}
+                          className="w-16 h-8 text-center text-sm"
+                        />
+                        <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => update(value + 1)} disabled={value >= 10}>
+                          <Plus className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex items-center gap-2">

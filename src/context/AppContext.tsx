@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
-import { LunchRequest, ShiftName, MAX_PER_SLOT } from '@/types/lunch';
+import { LunchRequest, ShiftName } from '@/types/lunch';
 import { supabase } from '@/integrations/supabase/client';
 import { getShiftDate } from '@/lib/shifts';
 
@@ -24,6 +24,9 @@ interface AppState {
   slotsVisible: boolean;
   setSlotsVisible: (visible: boolean) => Promise<void>;
   regenerateSheet: () => Promise<void>;
+  maxPerSlot: Record<ShiftName, number>;
+  setMaxPerSlot: (shift: ShiftName, value: number) => Promise<void>;
+  getMaxPerSlot: (shift: ShiftName) => number;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -35,6 +38,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [spreadsheetId, setSpreadsheetIdLocal] = useState('');
   const [slotsVisible, setSlotsVisibleLocal] = useState(false);
+  const [maxPerSlot, setMaxPerSlotState] = useState<Record<ShiftName, number>>({
+    night: 3, morning: 3, afternoon: 3,
+  });
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
@@ -73,6 +79,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (data) setSlotsVisibleLocal(data.value === 'true');
     });
 
+    supabase.from('app_settings').select('key,value').in('key', [
+      'max_per_slot_night', 'max_per_slot_morning', 'max_per_slot_afternoon',
+    ]).then(({ data }) => {
+      if (data) {
+        const next = { night: 3, morning: 3, afternoon: 3 } as Record<ShiftName, number>;
+        for (const row of data) {
+          const shift = (row.key as string).replace('max_per_slot_', '') as ShiftName;
+          const n = parseInt(row.value, 10);
+          if (!Number.isNaN(n) && shift in next) next[shift] = Math.min(10, Math.max(1, n));
+        }
+        setMaxPerSlotState(next);
+      }
+    });
+
     const channel = supabase.channel('settings-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, (payload) => {
         const row = payload.new as any;
@@ -81,6 +101,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         if (row?.key === 'slots_visible') {
           setSlotsVisibleLocal(row.value === 'true');
+        }
+        if (typeof row?.key === 'string' && row.key.startsWith('max_per_slot_')) {
+          const shift = row.key.replace('max_per_slot_', '') as ShiftName;
+          const n = parseInt(row.value, 10);
+          if (!Number.isNaN(n)) {
+            setMaxPerSlotState(prev => ({ ...prev, [shift]: Math.min(10, Math.max(1, n)) }));
+          }
         }
       })
       .subscribe();
@@ -271,6 +298,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await supabase.from('employees').delete().eq('name', name);
   }, []);
 
+  const setMaxPerSlot = useCallback(async (shift: ShiftName, value: number) => {
+    const clamped = Math.min(10, Math.max(1, Math.round(value)));
+    setMaxPerSlotState(prev => ({ ...prev, [shift]: clamped }));
+    await supabase.from('app_settings').upsert(
+      { key: `max_per_slot_${shift}`, value: String(clamped), updated_at: new Date().toISOString() },
+      { onConflict: 'key' }
+    );
+  }, []);
+
+  const getMaxPerSlot = useCallback((shift: ShiftName) => maxPerSlot[shift] ?? 3, [maxPerSlot]);
+
   return (
     <AppContext.Provider value={{
       activeShift, setActiveShift,
@@ -281,6 +319,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       spreadsheetId, setSpreadsheetId,
       slotsVisible, setSlotsVisible,
       regenerateSheet,
+      maxPerSlot, setMaxPerSlot, getMaxPerSlot,
     }}>
       {children}
     </AppContext.Provider>

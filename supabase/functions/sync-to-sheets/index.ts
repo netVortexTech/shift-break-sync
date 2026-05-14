@@ -142,6 +142,31 @@ async function clearSheet(spreadsheetId: string, sheetName: string, accessToken:
   );
 }
 
+async function fetchShiftCaps(): Promise<Record<string, number>> {
+  const defaults = { night: 3, morning: 3, afternoon: 3 };
+  try {
+    const url = `${Deno.env.get('SUPABASE_URL')}/rest/v1/app_settings?key=in.(max_per_slot_night,max_per_slot_morning,max_per_slot_afternoon)&select=key,value`;
+    const res = await fetch(url, {
+      headers: {
+        apikey: Deno.env.get('SUPABASE_ANON_KEY')!,
+        Authorization: `Bearer ${Deno.env.get('SUPABASE_ANON_KEY')!}`,
+      },
+    });
+    if (!res.ok) return defaults;
+    const rows = await res.json() as { key: string; value: string }[];
+    for (const r of rows) {
+      const shift = r.key.replace('max_per_slot_', '');
+      const n = parseInt(r.value, 10);
+      if (!Number.isNaN(n) && shift in defaults) {
+        (defaults as any)[shift] = Math.min(10, Math.max(1, n));
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load shift caps, using defaults', e);
+  }
+  return defaults;
+}
+
 async function generateScheduleView(spreadsheetId: string, accessToken: string) {
   // 1. GET RAW DATA
   const res = await fetch(
@@ -164,6 +189,8 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
     return;
   }
 
+  const caps = await fetchShiftCaps();
+
   // We rebuild the formatted sheets for today AND tomorrow (night-shift records live on tomorrow's date).
   const now = new Date();
   const ymd = (d: Date) =>
@@ -173,7 +200,7 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
   const targetDates = [ymd(now), ymd(tomorrow)];
 
   for (const targetDate of targetDates) {
-    await renderDateSheet(spreadsheetId, accessToken, records, targetDate);
+    await renderDateSheet(spreadsheetId, accessToken, records, targetDate, caps);
   }
 }
 
@@ -182,6 +209,7 @@ async function renderDateSheet(
   accessToken: string,
   records: string[][],
   targetDate: string,
+  caps: Record<string, number>,
 ) {
   const dateRecords = records.filter(row => (row[0] || '').trim() === targetDate);
   if (dateRecords.length === 0) {
@@ -213,28 +241,42 @@ async function renderDateSheet(
   }
 
   // FORMAT each shift section — track row positions for styling
-  interface ShiftSection { titleRow: number; headerRow: number; dataStartRow: number; dataEndRow: number; shift: string; }
+  interface ShiftSection { titleRow: number; headerRow: number; dataStartRow: number; dataEndRow: number; shift: string; endCol: number; }
   const sections: ShiftSection[] = [];
   let currentRow = 0;
   const SPACER_ROWS = 3;
+  let maxCols = 4; // at minimum Time + 3 agents
 
-  function formatShift(title: string, shiftKey: string, shiftData: Record<string, string[]>) {
+  function formatShift(title: string, shiftKey: string, shiftData: Record<string, string[]>, cap: number) {
     const output: string[][] = [];
     const sortedTimes = Object.keys(shiftData).sort();
 
     if (sortedTimes.length === 0) return output;
 
-    const titleRow = currentRow;
-    output.push([title]);
-    currentRow++;
-    const headerRow = currentRow;
-    output.push(['Time Slot', 'Agent 1', 'Agent 2', 'Agent 3']);
-    currentRow++;
-    const dataStartRow = currentRow;
+    // Total columns = 1 (time) + cap (agents)
+    const totalCols = 1 + cap;
+    if (totalCols > maxCols) maxCols = totalCols;
 
+    // Title row spans full width
+    const titleRow = currentRow;
+    const titleArr = new Array(totalCols).fill('');
+    titleArr[0] = title;
+    output.push(titleArr);
+    currentRow++;
+
+    // Header row
+    const headerRow = currentRow;
+    const headerArr = ['Time Slot'];
+    for (let i = 1; i <= cap; i++) headerArr.push(`Agent ${i}`);
+    output.push(headerArr);
+    currentRow++;
+
+    const dataStartRow = currentRow;
     for (const time of sortedTimes) {
       const agents = shiftData[time];
-      output.push([time, agents[0] || '', agents[1] || '', agents[2] || '']);
+      const row: string[] = [time];
+      for (let i = 0; i < cap; i++) row.push(agents[i] || '');
+      output.push(row);
       currentRow++;
     }
     const dataEndRow = currentRow;
@@ -244,15 +286,15 @@ async function renderDateSheet(
       currentRow++;
     }
 
-    sections.push({ titleRow, headerRow, dataStartRow, dataEndRow, shift: shiftKey });
+    sections.push({ titleRow, headerRow, dataStartRow, dataEndRow, shift: shiftKey, endCol: totalCols });
     return output;
   }
 
   // Order: Night first (night shift carries into the next day), then Morning, then Afternoon.
   const finalData = [
-    ...formatShift('Night Shift', 'night', grouped.night),
-    ...formatShift('Morning Shift', 'morning', grouped.morning),
-    ...formatShift('Afternoon Shift', 'afternoon', grouped.afternoon),
+    ...formatShift('Night Shift', 'night', grouped.night, caps.night ?? 3),
+    ...formatShift('Morning Shift', 'morning', grouped.morning, caps.morning ?? 3),
+    ...formatShift('Afternoon Shift', 'afternoon', grouped.afternoon, caps.afternoon ?? 3),
   ];
 
   if (finalData.length === 0) {
@@ -276,7 +318,7 @@ async function renderDateSheet(
         body: JSON.stringify({
           requests: [{
             unmergeCells: {
-              range: { sheetId: preSheetId, startRowIndex: 0, endRowIndex: 1000, startColumnIndex: 0, endColumnIndex: 10 },
+              range: { sheetId: preSheetId, startRowIndex: 0, endRowIndex: 1000, startColumnIndex: 0, endColumnIndex: Math.max(11, maxCols + 1) },
             },
           }],
         }),
@@ -360,14 +402,14 @@ async function renderDateSheet(
     const colors = shiftColors[section.shift];
     if (!colors) continue;
 
-    formatRequests.push(cellFormat(section.titleRow, section.titleRow + 1, 0, 4, colors.title, true, 14, c(1, 1, 1)));
-    formatRequests.push({ mergeCells: { range: { sheetId, startRowIndex: section.titleRow, endRowIndex: section.titleRow + 1, startColumnIndex: 0, endColumnIndex: 4 }, mergeType: 'MERGE_ALL' } });
+    formatRequests.push(cellFormat(section.titleRow, section.titleRow + 1, 0, section.endCol, colors.title, true, 14, c(1, 1, 1)));
+    formatRequests.push({ mergeCells: { range: { sheetId, startRowIndex: section.titleRow, endRowIndex: section.titleRow + 1, startColumnIndex: 0, endColumnIndex: section.endCol }, mergeType: 'MERGE_ALL' } });
 
-    formatRequests.push(cellFormat(section.headerRow, section.headerRow + 1, 0, 4, colors.headerBg, true, 11));
+    formatRequests.push(cellFormat(section.headerRow, section.headerRow + 1, 0, section.endCol, colors.headerBg, true, 11));
 
     if (section.dataEndRow > section.dataStartRow) {
       formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 0, 1, colors.timeBg, true, 10));
-      formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 1, 4, colors.dataBg, false, 10));
+      formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 1, section.endCol, colors.dataBg, false, 10));
     }
   }
 
@@ -380,7 +422,7 @@ async function renderDateSheet(
   });
   formatRequests.push({
     updateDimensionProperties: {
-      range: { sheetId, dimension: 'COLUMNS', startIndex: 1, endIndex: 4 },
+      range: { sheetId, dimension: 'COLUMNS', startIndex: 1, endIndex: maxCols },
       properties: { pixelSize: 250 },
       fields: 'pixelSize',
     },
