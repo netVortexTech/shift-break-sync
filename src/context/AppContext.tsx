@@ -298,6 +298,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await supabase.from('employees').delete().eq('name', name);
   }, []);
 
+  const setMaxPerSlot = useCallback(async (shift: ShiftName, value: number) => {
+    const clamped = Math.min(10, Math.max(1, Math.round(value)));
+    setMaxPerSlotState(prev => ({ ...prev, [shift]: clamped }));
+    await supabase.from('app_settings').upsert(
+      { key: `max_per_slot_${shift}`, value: String(clamped), updated_at: new Date().toISOString() },
+      { onConflict: 'key' }
+    );
+  }, []);
+
+  const getMaxPerSlot = useCallback((shift: ShiftName) => maxPerSlot[shift] ?? 3, [maxPerSlot]);
+
   return (
     <AppContext.Provider value={{
       activeShift, setActiveShift,
@@ -308,6 +319,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       spreadsheetId, setSpreadsheetId,
       slotsVisible, setSlotsVisible,
       regenerateSheet,
+      maxPerSlot, setMaxPerSlot, getMaxPerSlot,
     }}>
       {children}
     </AppContext.Provider>
