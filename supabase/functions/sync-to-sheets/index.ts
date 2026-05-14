@@ -209,6 +209,7 @@ async function renderDateSheet(
   accessToken: string,
   records: string[][],
   targetDate: string,
+  caps: Record<string, number>,
 ) {
   const dateRecords = records.filter(row => (row[0] || '').trim() === targetDate);
   if (dateRecords.length === 0) {
@@ -240,28 +241,42 @@ async function renderDateSheet(
   }
 
   // FORMAT each shift section — track row positions for styling
-  interface ShiftSection { titleRow: number; headerRow: number; dataStartRow: number; dataEndRow: number; shift: string; }
+  interface ShiftSection { titleRow: number; headerRow: number; dataStartRow: number; dataEndRow: number; shift: string; endCol: number; }
   const sections: ShiftSection[] = [];
   let currentRow = 0;
   const SPACER_ROWS = 3;
+  let maxCols = 4; // at minimum Time + 3 agents
 
-  function formatShift(title: string, shiftKey: string, shiftData: Record<string, string[]>) {
+  function formatShift(title: string, shiftKey: string, shiftData: Record<string, string[]>, cap: number) {
     const output: string[][] = [];
     const sortedTimes = Object.keys(shiftData).sort();
 
     if (sortedTimes.length === 0) return output;
 
-    const titleRow = currentRow;
-    output.push([title]);
-    currentRow++;
-    const headerRow = currentRow;
-    output.push(['Time Slot', 'Agent 1', 'Agent 2', 'Agent 3']);
-    currentRow++;
-    const dataStartRow = currentRow;
+    // Total columns = 1 (time) + cap (agents)
+    const totalCols = 1 + cap;
+    if (totalCols > maxCols) maxCols = totalCols;
 
+    // Title row spans full width
+    const titleRow = currentRow;
+    const titleArr = new Array(totalCols).fill('');
+    titleArr[0] = title;
+    output.push(titleArr);
+    currentRow++;
+
+    // Header row
+    const headerRow = currentRow;
+    const headerArr = ['Time Slot'];
+    for (let i = 1; i <= cap; i++) headerArr.push(`Agent ${i}`);
+    output.push(headerArr);
+    currentRow++;
+
+    const dataStartRow = currentRow;
     for (const time of sortedTimes) {
       const agents = shiftData[time];
-      output.push([time, agents[0] || '', agents[1] || '', agents[2] || '']);
+      const row: string[] = [time];
+      for (let i = 0; i < cap; i++) row.push(agents[i] || '');
+      output.push(row);
       currentRow++;
     }
     const dataEndRow = currentRow;
@@ -271,15 +286,15 @@ async function renderDateSheet(
       currentRow++;
     }
 
-    sections.push({ titleRow, headerRow, dataStartRow, dataEndRow, shift: shiftKey });
+    sections.push({ titleRow, headerRow, dataStartRow, dataEndRow, shift: shiftKey, endCol: totalCols });
     return output;
   }
 
   // Order: Night first (night shift carries into the next day), then Morning, then Afternoon.
   const finalData = [
-    ...formatShift('Night Shift', 'night', grouped.night),
-    ...formatShift('Morning Shift', 'morning', grouped.morning),
-    ...formatShift('Afternoon Shift', 'afternoon', grouped.afternoon),
+    ...formatShift('Night Shift', 'night', grouped.night, caps.night ?? 3),
+    ...formatShift('Morning Shift', 'morning', grouped.morning, caps.morning ?? 3),
+    ...formatShift('Afternoon Shift', 'afternoon', grouped.afternoon, caps.afternoon ?? 3),
   ];
 
   if (finalData.length === 0) {
