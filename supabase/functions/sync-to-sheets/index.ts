@@ -142,6 +142,31 @@ async function clearSheet(spreadsheetId: string, sheetName: string, accessToken:
   );
 }
 
+async function fetchShiftCaps(): Promise<Record<string, number>> {
+  const defaults = { night: 3, morning: 3, afternoon: 3 };
+  try {
+    const url = `${Deno.env.get('SUPABASE_URL')}/rest/v1/app_settings?key=in.(max_per_slot_night,max_per_slot_morning,max_per_slot_afternoon)&select=key,value`;
+    const res = await fetch(url, {
+      headers: {
+        apikey: Deno.env.get('SUPABASE_ANON_KEY')!,
+        Authorization: `Bearer ${Deno.env.get('SUPABASE_ANON_KEY')!}`,
+      },
+    });
+    if (!res.ok) return defaults;
+    const rows = await res.json() as { key: string; value: string }[];
+    for (const r of rows) {
+      const shift = r.key.replace('max_per_slot_', '');
+      const n = parseInt(r.value, 10);
+      if (!Number.isNaN(n) && shift in defaults) {
+        (defaults as any)[shift] = Math.min(10, Math.max(1, n));
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load shift caps, using defaults', e);
+  }
+  return defaults;
+}
+
 async function generateScheduleView(spreadsheetId: string, accessToken: string) {
   // 1. GET RAW DATA
   const res = await fetch(
@@ -164,6 +189,8 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
     return;
   }
 
+  const caps = await fetchShiftCaps();
+
   // We rebuild the formatted sheets for today AND tomorrow (night-shift records live on tomorrow's date).
   const now = new Date();
   const ymd = (d: Date) =>
@@ -173,7 +200,7 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
   const targetDates = [ymd(now), ymd(tomorrow)];
 
   for (const targetDate of targetDates) {
-    await renderDateSheet(spreadsheetId, accessToken, records, targetDate);
+    await renderDateSheet(spreadsheetId, accessToken, records, targetDate, caps);
   }
 }
 
