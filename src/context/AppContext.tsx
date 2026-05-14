@@ -79,6 +79,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (data) setSlotsVisibleLocal(data.value === 'true');
     });
 
+    supabase.from('app_settings').select('key,value').in('key', [
+      'max_per_slot_night', 'max_per_slot_morning', 'max_per_slot_afternoon',
+    ]).then(({ data }) => {
+      if (data) {
+        const next = { night: 3, morning: 3, afternoon: 3 } as Record<ShiftName, number>;
+        for (const row of data) {
+          const shift = (row.key as string).replace('max_per_slot_', '') as ShiftName;
+          const n = parseInt(row.value, 10);
+          if (!Number.isNaN(n) && shift in next) next[shift] = Math.min(10, Math.max(1, n));
+        }
+        setMaxPerSlotState(next);
+      }
+    });
+
     const channel = supabase.channel('settings-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, (payload) => {
         const row = payload.new as any;
@@ -87,6 +101,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         if (row?.key === 'slots_visible') {
           setSlotsVisibleLocal(row.value === 'true');
+        }
+        if (typeof row?.key === 'string' && row.key.startsWith('max_per_slot_')) {
+          const shift = row.key.replace('max_per_slot_', '') as ShiftName;
+          const n = parseInt(row.value, 10);
+          if (!Number.isNaN(n)) {
+            setMaxPerSlotState(prev => ({ ...prev, [shift]: Math.min(10, Math.max(1, n)) }));
+          }
         }
       })
       .subscribe();
