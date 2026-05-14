@@ -38,6 +38,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [spreadsheetId, setSpreadsheetIdLocal] = useState('');
   const [slotsVisible, setSlotsVisibleLocal] = useState(false);
+  const [maxPerSlot, setMaxPerSlotState] = useState<Record<ShiftName, number>>({
+    night: 3, morning: 3, afternoon: 3,
+  });
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
