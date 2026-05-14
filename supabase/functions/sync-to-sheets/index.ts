@@ -318,7 +318,7 @@ async function renderDateSheet(
         body: JSON.stringify({
           requests: [{
             unmergeCells: {
-              range: { sheetId: preSheetId, startRowIndex: 0, endRowIndex: 1000, startColumnIndex: 0, endColumnIndex: 10 },
+              range: { sheetId: preSheetId, startRowIndex: 0, endRowIndex: 1000, startColumnIndex: 0, endColumnIndex: Math.max(11, maxCols + 1) },
             },
           }],
         }),
