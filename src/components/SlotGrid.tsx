@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { generateSlots, formatSlotRange } from '@/lib/shifts';
-import { MAX_PER_SLOT } from '@/types/lunch';
+
 import { motion } from 'framer-motion';
 import { Clock, Users, Check } from 'lucide-react';
 
