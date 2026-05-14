@@ -402,14 +402,14 @@ async function renderDateSheet(
     const colors = shiftColors[section.shift];
     if (!colors) continue;
 
-    formatRequests.push(cellFormat(section.titleRow, section.titleRow + 1, 0, 4, colors.title, true, 14, c(1, 1, 1)));
-    formatRequests.push({ mergeCells: { range: { sheetId, startRowIndex: section.titleRow, endRowIndex: section.titleRow + 1, startColumnIndex: 0, endColumnIndex: 4 }, mergeType: 'MERGE_ALL' } });
+    formatRequests.push(cellFormat(section.titleRow, section.titleRow + 1, 0, section.endCol, colors.title, true, 14, c(1, 1, 1)));
+    formatRequests.push({ mergeCells: { range: { sheetId, startRowIndex: section.titleRow, endRowIndex: section.titleRow + 1, startColumnIndex: 0, endColumnIndex: section.endCol }, mergeType: 'MERGE_ALL' } });
 
-    formatRequests.push(cellFormat(section.headerRow, section.headerRow + 1, 0, 4, colors.headerBg, true, 11));
+    formatRequests.push(cellFormat(section.headerRow, section.headerRow + 1, 0, section.endCol, colors.headerBg, true, 11));
 
     if (section.dataEndRow > section.dataStartRow) {
       formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 0, 1, colors.timeBg, true, 10));
-      formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 1, 4, colors.dataBg, false, 10));
+      formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 1, section.endCol, colors.dataBg, false, 10));
     }
   }
 
@@ -422,7 +422,7 @@ async function renderDateSheet(
   });
   formatRequests.push({
     updateDimensionProperties: {
-      range: { sheetId, dimension: 'COLUMNS', startIndex: 1, endIndex: 4 },
+      range: { sheetId, dimension: 'COLUMNS', startIndex: 1, endIndex: maxCols },
       properties: { pixelSize: 250 },
       fields: 'pixelSize',
     },
