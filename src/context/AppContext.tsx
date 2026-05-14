@@ -24,6 +24,9 @@ interface AppState {
   slotsVisible: boolean;
   setSlotsVisible: (visible: boolean) => Promise<void>;
   regenerateSheet: () => Promise<void>;
+  maxPerSlot: Record<ShiftName, number>;
+  setMaxPerSlot: (shift: ShiftName, value: number) => Promise<void>;
+  getMaxPerSlot: (shift: ShiftName) => number;
 }
 
 const AppContext = createContext<AppState | null>(null);
