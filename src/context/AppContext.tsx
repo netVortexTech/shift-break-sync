@@ -27,6 +27,7 @@ interface AppState {
   maxPerSlot: Record<ShiftName, number>;
   setMaxPerSlot: (shift: ShiftName, value: number) => Promise<void>;
   getMaxPerSlot: (shift: ShiftName) => number;
+  resyncShift: (shift: ShiftName) => Promise<number>;
 }
 
 const AppContext = createContext<AppState | null>(null);
