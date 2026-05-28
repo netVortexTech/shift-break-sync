@@ -57,9 +57,9 @@ export function AdminManager() {
     setActing(userId);
     const { error } = await supabase.from('user_roles').insert({ user_id: userId, role: 'admin' as any, granted_by: user?.id });
     if (error) {
-      toast.error('Failed to grant admin');
+      toast.error('Failed to grant supervisor access');
     } else {
-      toast.success('Admin access granted');
+      toast.success('Supervisor access granted');
       // Optimistic update
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, isAdmin: true } : u));
     }
@@ -68,15 +68,15 @@ export function AdminManager() {
 
   const revokeAdmin = async (userId: string) => {
     if (userId === user?.id) {
-      toast.error("You can't revoke your own admin access");
+      toast.error("You can't revoke your own supervisor access");
       return;
     }
     setActing(userId);
     const { error } = await supabase.from('user_roles').delete().eq('user_id', userId).eq('role', 'admin');
     if (error) {
-      toast.error('Failed to revoke admin');
+      toast.error('Failed to revoke supervisor access');
     } else {
-      toast.success('Admin access revoked');
+      toast.success('Supervisor access revoked');
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, isAdmin: false } : u));
     }
     setActing(null);
@@ -120,7 +120,7 @@ export function AdminManager() {
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground truncate">{u.email}</p>
             <p className="text-xs text-muted-foreground">
-              {u.isAdmin ? '✅ Admin' : '⏳ Pending approval'}
+              {u.isAdmin ? '✅ Supervisor' : '⏳ Pending approval'}
             </p>
           </div>
           <div className="flex-shrink-0 ml-3">

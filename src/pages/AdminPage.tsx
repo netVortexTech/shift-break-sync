@@ -49,9 +49,9 @@ export default function AdminPage() {
   };
 
   const handleCopyLink = () => {
-    const url = 'https://lunch.netvortexdomain.online/';
+    const url = 'https://docs.google.com/spreadsheets/d/1yeg0Kj4c_GfVFW7LIA6VM9t2D1GEPzVZRGEhPC7Nnjs/';
     navigator.clipboard.writeText(url);
-    toast.success('Employee link copied to clipboard!');
+    toast.success('Google Sheets link copied to clipboard!');
   };
 
   const stats = [
@@ -72,7 +72,7 @@ export default function AdminPage() {
                 <Shield className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="font-heading text-xl font-bold leading-tight">Admin Dashboard</h1>
+                <h1 className="font-heading text-xl font-bold leading-tight">Supervisor Dashboard</h1>
                 <p className="text-header-foreground/60 text-xs">
                   {SHIFTS[activeShift].label} • {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
                 </p>
@@ -327,7 +327,7 @@ export default function AdminPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-primary" />
-                  Manage Admins
+                  Manage Supervisors
                 </CardTitle>
                 <CardDescription>Approve or revoke admin access for registered users</CardDescription>
               </CardHeader>

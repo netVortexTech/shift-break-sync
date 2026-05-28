@@ -51,7 +51,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 mb-4">
             <Shield className="w-7 h-7 text-primary" />
           </div>
-          <h1 className="font-heading text-2xl font-bold text-foreground">Admin Login</h1>
+          <h1 className="font-heading text-2xl font-bold text-foreground">Supervisor Login</h1>
           <p className="text-sm text-muted-foreground mt-1">Sign in to manage lunch schedules</p>
         </div>
 
