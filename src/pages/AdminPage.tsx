@@ -110,10 +110,30 @@ export default function AdminPage() {
               />
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <Button size="sm" onClick={handleBulkApprove} disabled={pendingCount === 0} className="h-9 gap-1.5">
               <CheckCheck className="w-4 h-4" />
               Approve All ({pendingCount})
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!spreadsheetId || resyncing || approvedCount === 0}
+              className="h-9 gap-1.5"
+              onClick={async () => {
+                setResyncing(true);
+                try {
+                  const n = await resyncShift(activeShift);
+                  toast.success(n > 0 ? `Re-synced ${n} name${n > 1 ? 's' : ''} to ${SHIFTS[activeShift].label}` : 'Nothing to re-sync');
+                } catch (e: any) {
+                  toast.error(e?.message || 'Failed to re-sync');
+                } finally {
+                  setResyncing(false);
+                }
+              }}
+            >
+              <RefreshCw className={`w-4 h-4 ${resyncing ? 'animate-spin' : ''}`} />
+              {resyncing ? 'Re-syncing…' : `Re-sync ${SHIFTS[activeShift].label}`}
             </Button>
             <Button variant="destructive" size="sm" onClick={handleReset} className="h-9 gap-1.5">
               <RotateCcw className="w-4 h-4" />
