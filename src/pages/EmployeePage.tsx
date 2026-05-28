@@ -78,7 +78,7 @@ export default function EmployeePage() {
             className="flex items-center gap-2 text-sm border border-header-foreground/30 rounded-lg px-3 py-2 hover:bg-header-foreground/10 transition-colors"
           >
             <Shield className="w-4 h-4" />
-            Admin
+            Supervisor
           </Link>
         </div>
       </header>
