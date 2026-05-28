@@ -310,6 +310,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const getMaxPerSlot = useCallback((shift: ShiftName) => maxPerSlot[shift] ?? 3, [maxPerSlot]);
 
+  const resyncShift = useCallback(async (shift: ShiftName) => {
+    if (!spreadsheetId) throw new Error('No spreadsheet ID configured');
+    const date = getShiftDate(shift);
+    const approved = requests.filter(r => r.status === 'approved' && r.shift === shift && r.date === date);
+    if (approved.length === 0) return 0;
+    const rows = approved.map(r => [r.date, r.shift, r.employeeName, r.lunchTime, 'approved', r.timestamp]);
+    await syncToSheets(rows);
+    return approved.length;
+  }, [spreadsheetId, requests, syncToSheets]);
+
   return (
     <AppContext.Provider value={{
       activeShift, setActiveShift,
@@ -321,6 +331,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       slotsVisible, setSlotsVisible,
       regenerateSheet,
       maxPerSlot, setMaxPerSlot, getMaxPerSlot,
+      resyncShift,
     }}>
       {children}
     </AppContext.Provider>
