@@ -52,6 +52,8 @@ export default function EmployeePage() {
       const msg = err?.message || '';
       if (msg.includes('full') || msg.includes('maximum')) {
         toast.error('This slot is already full. Please choose another one.');
+      } else if (msg.includes('already has a request')) {
+        toast.error('You already have a request for this shift. Only one slot per shift is allowed.');
       } else {
         toast.error('Failed to submit request. Please try again.');
       }
