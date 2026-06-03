@@ -118,7 +118,7 @@ export default function AdminPage() {
             <Button
               size="sm"
               variant="outline"
-              disabled={!spreadsheetId || resyncing || approvedCount === 0}
+              disabled={resyncing}
               className="h-9 gap-1.5"
               onClick={async () => {
                 setResyncing(true);
