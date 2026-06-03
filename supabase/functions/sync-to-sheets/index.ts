@@ -339,17 +339,15 @@ async function renderDateSheet(
 
   if (!writeRes.ok) {
     const err = await writeRes.text();
-    console.error(`Failed to write schedule to "${sheetName}":`, err);
-    return;
+    throw new Error(`Failed to write schedule to "${sheetName}" [${writeRes.status}]: ${err}`);
   }
 
-  console.log(`Schedule view written to "${sheetName}" sheet`);
+  console.log(`Schedule view written to "${sheetName}" sheet (${finalData.length} rows)`);
 
   // APPLY FORMATTING
   const sheetId = await getSheetId(spreadsheetId, sheetName, accessToken);
   if (sheetId === null) {
-    console.error('Could not find sheetId for formatting');
-    return;
+    throw new Error(`Could not find sheetId for "${sheetName}" while applying formatting`);
   }
 
   const c = (r: number, g: number, b: number) => ({ red: r, green: g, blue: b });
@@ -375,8 +373,6 @@ async function renderDateSheet(
     },
   };
 
-  const formatRequests: any[] = [];
-
   const cellFormat = (startRow: number, endRow: number, startCol: number, endCol: number, bgColor: ReturnType<typeof c>, bold = false, fontSize = 10, textColor?: ReturnType<typeof c>) => ({
     repeatCell: {
       range: { sheetId, startRowIndex: startRow, endRowIndex: endRow, startColumnIndex: startCol, endColumnIndex: endCol },
@@ -398,51 +394,68 @@ async function renderDateSheet(
     },
   });
 
+  // PHASE 1: cell formatting (colors, bold, borders) — one request per section piece
+  const formatRequests: any[] = [];
   for (const section of sections) {
     const colors = shiftColors[section.shift];
     if (!colors) continue;
 
     formatRequests.push(cellFormat(section.titleRow, section.titleRow + 1, 0, section.endCol, colors.title, true, 14, c(1, 1, 1)));
-    formatRequests.push({ mergeCells: { range: { sheetId, startRowIndex: section.titleRow, endRowIndex: section.titleRow + 1, startColumnIndex: 0, endColumnIndex: section.endCol }, mergeType: 'MERGE_ALL' } });
-
     formatRequests.push(cellFormat(section.headerRow, section.headerRow + 1, 0, section.endCol, colors.headerBg, true, 11));
-
     if (section.dataEndRow > section.dataStartRow) {
       formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 0, 1, colors.timeBg, true, 10));
       formatRequests.push(cellFormat(section.dataStartRow, section.dataEndRow, 1, section.endCol, colors.dataBg, false, 10));
     }
   }
 
-  formatRequests.push({
-    updateDimensionProperties: {
-      range: { sheetId, dimension: 'COLUMNS', startIndex: 0, endIndex: 1 },
-      properties: { pixelSize: 180 },
-      fields: 'pixelSize',
-    },
-  });
-  formatRequests.push({
-    updateDimensionProperties: {
-      range: { sheetId, dimension: 'COLUMNS', startIndex: 1, endIndex: maxCols },
-      properties: { pixelSize: 250 },
-      fields: 'pixelSize',
-    },
-  });
+  // PHASE 2: merges (title rows) — separated so a merge failure can't kill the colors
+  const mergeRequests: any[] = sections
+    .filter((s) => shiftColors[s.shift])
+    .map((s) => ({
+      mergeCells: {
+        range: { sheetId, startRowIndex: s.titleRow, endRowIndex: s.titleRow + 1, startColumnIndex: 0, endColumnIndex: s.endCol },
+        mergeType: 'MERGE_ALL',
+      },
+    }));
 
-  const fmtRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+  // PHASE 3: column widths
+  const dimensionRequests: any[] = [
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify({ requests: formatRequests }),
-    }
-  );
+      updateDimensionProperties: {
+        range: { sheetId, dimension: 'COLUMNS', startIndex: 0, endIndex: 1 },
+        properties: { pixelSize: 180 },
+        fields: 'pixelSize',
+      },
+    },
+    {
+      updateDimensionProperties: {
+        range: { sheetId, dimension: 'COLUMNS', startIndex: 1, endIndex: maxCols },
+        properties: { pixelSize: 250 },
+        fields: 'pixelSize',
+      },
+    },
+  ];
 
-  if (!fmtRes.ok) {
-    const err = await fmtRes.text();
-    console.error('Failed to format sheet:', err);
-  } else {
-    console.log(`Sheet "${sheetName}" formatted successfully`);
+  async function runBatch(label: string, requests: any[]) {
+    if (requests.length === 0) return;
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ requests }),
+      }
+    );
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`Sheet "${sheetName}" — ${label} batch failed [${res.status}]: ${err}`);
+    }
+    console.log(`Sheet "${sheetName}" — ${label} batch ok (${requests.length} requests)`);
   }
+
+  await runBatch('cell-format', formatRequests);
+  await runBatch('merges', mergeRequests);
+  await runBatch('dimensions', dimensionRequests);
 }
 
 Deno.serve(async (req) => {
