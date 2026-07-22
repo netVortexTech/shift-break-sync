@@ -202,6 +202,68 @@ async function generateScheduleView(spreadsheetId: string, accessToken: string) 
   for (const targetDate of targetDates) {
     await renderDateSheet(spreadsheetId, accessToken, records, targetDate, caps);
   }
+
+  // Cleanup: delete date tabs older than 48 hours to prevent accumulation
+  await cleanupOldSheets(spreadsheetId, accessToken, now);
+}
+
+async function cleanupOldSheets(spreadsheetId: string, accessToken: string, now: Date) {
+  try {
+    const metaRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (!metaRes.ok) return;
+    const meta = await metaRes.json();
+    const sheets: { properties: { sheetId: number; title: string } }[] = meta.sheets || [];
+
+    const months: Record<string, number> = {
+      January: 0, February: 1, March: 2, April: 3, May: 4, June: 5,
+      July: 6, August: 7, September: 8, October: 9, November: 10, December: 11,
+    };
+    const cutoffMs = now.getTime() - 48 * 60 * 60 * 1000;
+    const currentYear = now.getFullYear();
+
+    const toDelete: number[] = [];
+    for (const s of sheets) {
+      const title = s.properties.title;
+      if (title === 'RAW_DATA') continue;
+      const match = title.match(/^([A-Za-z]+)\s+(\d{1,2})$/);
+      if (!match) continue;
+      const monthIdx = months[match[1]];
+      if (monthIdx === undefined) continue;
+      const day = parseInt(match[2], 10);
+      // If the month/day is more than ~6 months in the future, it belongs to last year
+      let year = currentYear;
+      const candidate = new Date(year, monthIdx, day, 23, 59, 59);
+      if (candidate.getTime() - now.getTime() > 180 * 24 * 60 * 60 * 1000) {
+        year -= 1;
+      }
+      const tabDate = new Date(year, monthIdx, day, 23, 59, 59);
+      if (tabDate.getTime() < cutoffMs) {
+        toDelete.push(s.properties.sheetId);
+      }
+    }
+
+    if (toDelete.length === 0) return;
+
+    const requests = toDelete.map((sheetId) => ({ deleteSheet: { sheetId } }));
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ requests }),
+      }
+    );
+    if (!res.ok) {
+      console.error(`Cleanup failed [${res.status}]:`, await res.text());
+    } else {
+      console.log(`Deleted ${toDelete.length} old date tab(s)`);
+    }
+  } catch (e) {
+    console.error('cleanupOldSheets error:', e);
+  }
 }
 
 async function renderDateSheet(
