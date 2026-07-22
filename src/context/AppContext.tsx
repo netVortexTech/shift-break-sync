@@ -176,13 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addRequest = useCallback(async (employeeName: string, lunchTime: string) => {
     // Night shift requests are filed on the next calendar day
     const requestDate = getShiftDate(activeShift);
-    // Delete any existing rejected request for same slot so the unique constraint won't block re-submission
-    await supabase.from('lunch_requests').delete()
-      .eq('employee_name', employeeName)
-      .eq('shift', activeShift)
-      .eq('lunch_time', lunchTime)
-      .eq('date', requestDate)
-      .eq('status', 'rejected');
+    // A database trigger cleans up any existing rejected row for the same slot before insert.
 
     const { error } = await supabase.from('lunch_requests').insert({
       employee_name: employeeName,
