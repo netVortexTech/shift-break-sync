@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { LunchRequest, ShiftName } from '@/types/lunch';
 import { supabase } from '@/integrations/supabase/client';
-import { getShiftDate } from '@/lib/shifts';
+import { getShiftDate, localYmd } from '@/lib/shifts';
 
 interface AppState {
   activeShift: ShiftName;
@@ -43,8 +43,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     night: 3, morning: 3, afternoon: 3,
   });
 
-  const today = new Date().toISOString().split('T')[0];
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const today = localYmd(new Date());
+  const tomorrow = localYmd(new Date(Date.now() + 86400000));
   // Effective date for the currently active shift (night shift = tomorrow).
   const shiftDate = getShiftDate(activeShift);
 

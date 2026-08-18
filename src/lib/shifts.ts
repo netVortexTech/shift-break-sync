@@ -7,16 +7,24 @@ export const SHIFTS: Record<ShiftName, Shift> = {
   afternoon: { name: 'afternoon', label: 'Afternoon Shift', startHour: 16, endHour: 24 },
 };
 
+/** Local (not UTC) YYYY-MM-DD for a date. */
+export function localYmd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /**
  * The "operating date" for a shift.
  * - morning / afternoon: today
- * - night: tomorrow (because the night shift runs 00:00–08:00 of the *next* calendar day)
+ * - night: the night shift runs 00:00–08:00.
+ *   • Booking made during those hours (local hour < 8) → today's date.
+ *   • Booking made later in the day / evening → tomorrow's date.
  */
 export function getShiftDate(shift: ShiftName, base: Date = new Date()): string {
   const d = new Date(base);
-  if (shift === 'night') d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+  if (shift === 'night' && d.getHours() >= 8) d.setDate(d.getDate() + 1);
+  return localYmd(d);
 }
+
 
 export function generateSlots(shiftName: ShiftName): TimeSlot[] {
   const shift = SHIFTS[shiftName];
