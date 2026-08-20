@@ -7,6 +7,7 @@ interface AuthState {
   session: Session | null;
   loading: boolean;
   isAdmin: boolean;
+  onlineIds: Set<string>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
 
   const checkAdmin = async (userId: string) => {
     const { data } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
@@ -49,17 +51,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Broadcast presence so supervisors can see who is online
+  // Broadcast + observe presence so supervisors can see who is online
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setOnlineIds(new Set());
+      return;
+    }
     const channel = supabase.channel('online-supervisors', {
       config: { presence: { key: user.id } },
     });
-    channel.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        await channel.track({ user_id: user.id, email: user.email, online_at: new Date().toISOString() });
-      }
-    });
+    const sync = () => setOnlineIds(new Set(Object.keys(channel.presenceState())));
+    channel
+      .on('presence', { event: 'sync' }, sync)
+      .on('presence', { event: 'join' }, sync)
+      .on('presence', { event: 'leave' }, sync)
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({ user_id: user.id, email: user.email, online_at: new Date().toISOString() });
+        }
+      });
     return () => { supabase.removeChannel(channel); };
   }, [user]);
 
@@ -79,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, isAdmin, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, isAdmin, onlineIds, signIn, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );
