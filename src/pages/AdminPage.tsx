@@ -66,6 +66,8 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <TrainingGuide open={training.open} onOpenChange={training.setOpen} />
+
       {/* Header */}
       <header className="bg-header text-header-foreground py-5 px-4 border-b border-header-foreground/10">
         <div className="max-w-6xl mx-auto">
