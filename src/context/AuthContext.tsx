@@ -49,17 +49,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Broadcast presence so supervisors can see who is online
+  // Broadcast + observe presence so supervisors can see who is online
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setOnlineIds(new Set());
+      return;
+    }
     const channel = supabase.channel('online-supervisors', {
       config: { presence: { key: user.id } },
     });
-    channel.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        await channel.track({ user_id: user.id, email: user.email, online_at: new Date().toISOString() });
-      }
-    });
+    const sync = () => setOnlineIds(new Set(Object.keys(channel.presenceState())));
+    channel
+      .on('presence', { event: 'sync' }, sync)
+      .on('presence', { event: 'join' }, sync)
+      .on('presence', { event: 'leave' }, sync)
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({ user_id: user.id, email: user.email, online_at: new Date().toISOString() });
+        }
+      });
     return () => { supabase.removeChannel(channel); };
   }, [user]);
 
