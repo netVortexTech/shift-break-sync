@@ -17,13 +17,16 @@ import type { ShiftName } from '@/types/lunch';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TrainingGuide, useTrainingGuide } from '@/components/TrainingGuide';
 
 export default function AdminPage() {
   const { activeShift, resetSchedule, requests, spreadsheetId, setSpreadsheetId, bulkApprove, slotsVisible, setSlotsVisible, regenerateSheet, maxPerSlot, setMaxPerSlot, resyncShift } = useApp();
   const { signOut } = useAuth();
+  const training = useTrainingGuide();
   const [sheetInput, setSheetInput] = useState(spreadsheetId);
   const [regenerating, setRegenerating] = useState(false);
   const [resyncing, setResyncing] = useState(false);
+
 
   useEffect(() => { setSheetInput(spreadsheetId); }, [spreadsheetId]);
   const shiftDate = getShiftDate(activeShift);
