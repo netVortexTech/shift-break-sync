@@ -12,18 +12,21 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { Shield, RotateCcw, ClipboardList, CalendarCheck, Link as LinkIcon, FileSpreadsheet, LogOut, CheckCheck, Users, Eye, EyeOff, Home, ShieldCheck, RefreshCw, UsersRound, Minus, Plus } from 'lucide-react';
+import { Shield, RotateCcw, ClipboardList, CalendarCheck, Link as LinkIcon, FileSpreadsheet, LogOut, CheckCheck, Users, Eye, EyeOff, Home, ShieldCheck, RefreshCw, UsersRound, Minus, Plus, GraduationCap } from 'lucide-react';
 import type { ShiftName } from '@/types/lunch';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TrainingGuide, useTrainingGuide } from '@/components/TrainingGuide';
 
 export default function AdminPage() {
   const { activeShift, resetSchedule, requests, spreadsheetId, setSpreadsheetId, bulkApprove, slotsVisible, setSlotsVisible, regenerateSheet, maxPerSlot, setMaxPerSlot, resyncShift } = useApp();
   const { signOut } = useAuth();
+  const training = useTrainingGuide();
   const [sheetInput, setSheetInput] = useState(spreadsheetId);
   const [regenerating, setRegenerating] = useState(false);
   const [resyncing, setResyncing] = useState(false);
+
 
   useEffect(() => { setSheetInput(spreadsheetId); }, [spreadsheetId]);
   const shiftDate = getShiftDate(activeShift);
@@ -63,6 +66,8 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <TrainingGuide open={training.open} onOpenChange={training.setOpen} />
+
       {/* Header */}
       <header className="bg-header text-header-foreground py-5 px-4 border-b border-header-foreground/10">
         <div className="max-w-6xl mx-auto">
@@ -79,12 +84,16 @@ export default function AdminPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button size="sm" className="bg-header-foreground/10 border border-header-foreground/20 text-header-foreground hover:bg-header-foreground/20 h-9" onClick={training.start}>
+                <GraduationCap className="w-4 h-4 mr-1.5" />Start Tour
+              </Button>
               <Button size="sm" asChild className="bg-header-foreground/10 border border-header-foreground/20 text-header-foreground hover:bg-header-foreground/20 h-9">
                 <Link to="/"><Home className="w-4 h-4 mr-1.5" />Home</Link>
               </Button>
               <Button size="sm" className="bg-header-foreground/10 border border-header-foreground/20 text-header-foreground hover:bg-header-foreground/20 h-9" onClick={handleCopyLink}>
                 <LinkIcon className="w-4 h-4 mr-1.5" />Copy Link
               </Button>
+
               <Button size="sm" className="bg-destructive/80 text-destructive-foreground hover:bg-destructive h-9" onClick={() => signOut()}>
                 <LogOut className="w-4 h-4 mr-1.5" />Sign Out
               </Button>
