@@ -196,27 +196,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [spreadsheetId]);
 
   const syncToSheets = useCallback(async (rows: string[][]) => {
-    if (!spreadsheetId) return;
+    if (!spreadsheetId || rows.length === 0) return;
     const sheetId = getResolvedSheetId();
-    try {
-      await supabase.functions.invoke('sync-to-sheets', {
-        body: { spreadsheetId: sheetId, rows },
-      });
-    } catch (e) {
-      console.error('Failed to sync to sheets:', e);
+    // Retry once — a transient failure used to silently drop names from the sheet.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const { error } = await supabase.functions.invoke('sync-to-sheets', {
+          body: { spreadsheetId: sheetId, rows },
+        });
+        if (!error) return;
+        console.error('Sheet sync error:', error);
+      } catch (e) {
+        console.error('Failed to sync to sheets:', e);
+      }
+      if (attempt === 0) await new Promise(res => setTimeout(res, 1200));
     }
   }, [spreadsheetId, getResolvedSheetId]);
 
-  const approveRequest = useCallback(async (id: string) => {
-    await supabase.from('lunch_requests').update({ status: 'approved' }).eq('id', id);
+  // Always push the full authoritative set of approved rows for a shift/date,
+  // read straight from the database (local state can be stale mid-approval).
+  const syncShiftFromDb = useCallback(async (shift: ShiftName, date: string) => {
+    if (!spreadsheetId) return 0;
+    const { data, error } = await supabase
+      .from('lunch_requests')
+      .select('*')
+      .eq('shift', shift)
+      .eq('date', date)
+      .eq('status', 'approved');
+    if (error || !data || data.length === 0) return 0;
+    const rows = data.map(r => [r.date, r.shift, r.employee_name, r.lunch_time, 'approved', r.created_at]);
+    await syncToSheets(rows);
+    return rows.length;
+  }, [spreadsheetId, syncToSheets]);
 
-    if (spreadsheetId) {
-      const req = requests.find(r => r.id === id);
-      if (req) {
-        await syncToSheets([[req.date, req.shift, req.employeeName, req.lunchTime, 'approved', new Date().toISOString()]]);
-      }
-    }
-  }, [spreadsheetId, requests, syncToSheets]);
+  const approveRequest = useCallback(async (id: string) => {
+    const { data, error } = await supabase
+      .from('lunch_requests')
+      .update({ status: 'approved' })
+      .eq('id', id)
+      .select('shift,date')
+      .single();
+    if (error || !data) return;
+    await syncShiftFromDb(data.shift as ShiftName, data.date);
+  }, [syncShiftFromDb]);
 
   const bulkApprove = useCallback(async () => {
     const pending = requests.filter(r => r.status === 'pending' && r.shift === activeShift && r.date === shiftDate);
@@ -224,12 +246,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const ids = pending.map(r => r.id);
     await supabase.from('lunch_requests').update({ status: 'approved' }).in('id', ids);
-
-    if (spreadsheetId) {
-      const rows = pending.map(r => [r.date, r.shift, r.employeeName, r.lunchTime, 'approved', new Date().toISOString()]);
-      await syncToSheets(rows);
-    }
-  }, [requests, activeShift, shiftDate, spreadsheetId, syncToSheets]);
+    await syncShiftFromDb(activeShift, shiftDate);
+  }, [requests, activeShift, shiftDate, syncShiftFromDb]);
 
   const setSpreadsheetId = useCallback(async (id: string) => {
     setSpreadsheetIdLocal(id);
@@ -306,13 +324,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resyncShift = useCallback(async (shift: ShiftName) => {
     if (!spreadsheetId) throw new Error('No spreadsheet ID configured');
-    const date = getShiftDate(shift);
-    const approved = requests.filter(r => r.status === 'approved' && r.shift === shift && r.date === date);
-    if (approved.length === 0) return 0;
-    const rows = approved.map(r => [r.date, r.shift, r.employeeName, r.lunchTime, 'approved', r.timestamp]);
-    await syncToSheets(rows);
-    return approved.length;
-  }, [spreadsheetId, requests, syncToSheets]);
+    return await syncShiftFromDb(shift, getShiftDate(shift));
+  }, [spreadsheetId, syncShiftFromDb]);
 
   return (
     <AppContext.Provider value={{
