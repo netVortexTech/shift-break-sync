@@ -13,26 +13,11 @@ interface UserWithRole {
 }
 
 export function AdminManager() {
-  const { user } = useAuth();
+  const { user, onlineIds } = useAuth();
   const [users, setUsers] = useState<UserWithRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
-  const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
 
-  // Track who is currently online via presence
-  useEffect(() => {
-    const channel = supabase.channel('online-supervisors');
-    const sync = () => {
-      const state = channel.presenceState();
-      setOnlineIds(new Set(Object.keys(state)));
-    };
-    channel
-      .on('presence', { event: 'sync' }, sync)
-      .on('presence', { event: 'join' }, sync)
-      .on('presence', { event: 'leave' }, sync)
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, []);
 
   const fetchUsers = useCallback(async () => {
     const { data: allUsers, error } = await supabase.rpc('get_all_users');
