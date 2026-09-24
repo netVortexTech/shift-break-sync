@@ -66,7 +66,6 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <TrainingGuide open={training.open} onOpenChange={training.setOpen} />
       <TourDialog open={training.tourOpen} onOpenChange={training.setTourOpen} />
 
       {/* Header */}
