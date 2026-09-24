@@ -403,15 +403,6 @@ export function TourDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 }
 
 export function useTrainingGuide() {
-  const [open, setOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
-
-  useEffect(() => {
-    if (localStorage.getItem(STORAGE_KEY) !== 'true') {
-      const t = setTimeout(() => setOpen(true), 700);
-      return () => clearTimeout(t);
-    }
-  }, []);
-
-  return { open, setOpen, tourOpen, setTourOpen, start: () => setTourOpen(true) };
+  return { tourOpen, setTourOpen, start: () => setTourOpen(true) };
 }

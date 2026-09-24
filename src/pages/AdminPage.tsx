@@ -17,7 +17,7 @@ import type { ShiftName } from '@/types/lunch';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { TrainingGuide, TourDialog, useTrainingGuide } from '@/components/TrainingGuide';
+import { TourDialog, useTrainingGuide } from '@/components/TrainingGuide';
 
 export default function AdminPage() {
   const { activeShift, resetSchedule, requests, spreadsheetId, setSpreadsheetId, bulkApprove, slotsVisible, setSlotsVisible, regenerateSheet, maxPerSlot, setMaxPerSlot, resyncShift } = useApp();
