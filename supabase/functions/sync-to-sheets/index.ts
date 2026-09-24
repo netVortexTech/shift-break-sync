@@ -538,52 +538,76 @@ Deno.serve(async (req) => {
     const serviceAccount = JSON.parse(saKeyJson);
     const accessToken = await getAccessToken(serviceAccount);
 
-    const { spreadsheetId, rows } = await req.json();
+    const { spreadsheetId, rows, replace } = await req.json();
 
     if (!spreadsheetId) {
       throw new Error('spreadsheetId is required');
     }
 
-    if (!rows || !Array.isArray(rows) || rows.length === 0) {
+    const isReplace = replace && typeof replace.shift === 'string' && typeof replace.date === 'string';
+    if (!Array.isArray(rows) || (!isReplace && rows.length === 0)) {
       throw new Error('rows array is required and must not be empty');
     }
 
-    // Ensure RAW_DATA sheet exists with headers
     await ensureSheetExists(spreadsheetId, 'RAW_DATA', accessToken);
+    const HEADER = ['Date', 'Shift', 'Employee', 'Time', 'Status', 'Timestamp'];
+    let data: any = {};
 
-    // Check if RAW_DATA has headers, if not add them
-    const headerCheck = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent('RAW_DATA')}!A1:F1`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
-    );
-    const headerData = await headerCheck.json();
-    if (!headerData.values || headerData.values.length === 0) {
-      await fetch(
-        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent('RAW_DATA')}!A1:F1?valueInputOption=RAW`,
+    if (isReplace) {
+      // Authoritative replace: drop every RAW_DATA row for this shift/date, then write the current set.
+      const readRes = await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/RAW_DATA!A:F`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!readRes.ok) throw new Error(`Failed to read RAW_DATA [${readRes.status}]: ${await readRes.text()}`);
+      const existing: string[][] = ((await readRes.json()).values || []).slice(1);
+      const targetShift = normalizeShift(replace.shift);
+      const kept = existing.filter(r => !(r[0] === replace.date && normalizeShift(r[1]) === targetShift));
+      const finalValues = [HEADER, ...kept, ...rows];
+
+      const clearRes = await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/RAW_DATA!A:F:clear`,
+        { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!clearRes.ok) throw new Error(`Failed to clear RAW_DATA [${clearRes.status}]: ${await clearRes.text()}`);
+
+      const writeRes = await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/RAW_DATA!A1?valueInputOption=RAW`,
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-          body: JSON.stringify({ values: [['Date', 'Shift', 'Employee', 'Time', 'Status', 'Timestamp']] }),
+          body: JSON.stringify({ values: finalValues }),
         }
       );
-    }
+      data = await writeRes.json();
+      if (!writeRes.ok) throw new Error(`Google Sheets API error [${writeRes.status}]: ${JSON.stringify(data)}`);
+    } else {
+      const headerCheck = await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent('RAW_DATA')}!A1:F1`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      const headerData = await headerCheck.json();
+      if (!headerData.values || headerData.values.length === 0) {
+        await fetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent('RAW_DATA')}!A1:F1?valueInputOption=RAW`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+            body: JSON.stringify({ values: [HEADER] }),
+          }
+        );
+      }
 
-    // Append rows to RAW_DATA
-    const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent('RAW_DATA')}!A:F:append?valueInputOption=USER_ENTERED`;
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({ values: rows }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(`Google Sheets API error [${response.status}]: ${JSON.stringify(data)}`);
+      const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent('RAW_DATA')}!A:F:append?valueInputOption=USER_ENTERED`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ values: rows }),
+      });
+      data = await response.json();
+      if (!response.ok) {
+        throw new Error(`Google Sheets API error [${response.status}]: ${JSON.stringify(data)}`);
+      }
     }
 
     // Generate formatted schedule view after successful append

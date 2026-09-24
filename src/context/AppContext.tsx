@@ -195,14 +195,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return sheetId;
   }, [spreadsheetId]);
 
-  const syncToSheets = useCallback(async (rows: string[][]) => {
-    if (!spreadsheetId || rows.length === 0) return;
+  const syncToSheets = useCallback(async (rows: string[][], replace?: { shift: ShiftName; date: string }) => {
+    if (!spreadsheetId || (rows.length === 0 && !replace)) return;
     const sheetId = getResolvedSheetId();
     // Retry once — a transient failure used to silently drop names from the sheet.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const { error } = await supabase.functions.invoke('sync-to-sheets', {
-          body: { spreadsheetId: sheetId, rows },
+          body: { spreadsheetId: sheetId, rows, replace },
         });
         if (!error) return;
         console.error('Sheet sync error:', error);
@@ -213,8 +213,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [spreadsheetId, getResolvedSheetId]);
 
-  // Always push the full authoritative set of approved rows for a shift/date,
-  // read straight from the database (local state can be stale mid-approval).
+  // Replace the sheet's rows for a shift/date with the authoritative approved set from the
+  // database, so removals and replacements show up (not just additions).
   const syncShiftFromDb = useCallback(async (shift: ShiftName, date: string) => {
     if (!spreadsheetId) return 0;
     const { data, error } = await supabase
@@ -223,9 +223,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .eq('shift', shift)
       .eq('date', date)
       .eq('status', 'approved');
-    if (error || !data || data.length === 0) return 0;
+    if (error || !data) return 0;
     const rows = data.map(r => [r.date, r.shift, r.employee_name, r.lunch_time, 'approved', r.created_at]);
-    await syncToSheets(rows);
+    await syncToSheets(rows, { shift, date });
     return rows.length;
   }, [spreadsheetId, syncToSheets]);
 
@@ -281,8 +281,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteRequest = useCallback(async (id: string) => {
-    await supabase.from('lunch_requests').delete().eq('id', id);
-  }, []);
+    const { data } = await supabase.from('lunch_requests').delete().eq('id', id).select('shift,date,status');
+    const removed = data?.[0];
+    if (removed?.status === 'approved') {
+      await syncShiftFromDb(removed.shift as ShiftName, removed.date);
+    }
+  }, [syncShiftFromDb]);
 
   const resetSchedule = useCallback(async () => {
     // Wipe both today's day-shifts and tomorrow's night-shift records
