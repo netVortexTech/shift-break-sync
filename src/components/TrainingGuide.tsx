@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   ChevronLeft, ChevronRight, GraduationCap, Settings, Link as LinkIcon, Save, RefreshCw,
   CheckCircle2, LayoutDashboard, ClipboardList, Clock, UsersRound, FileSpreadsheet,
