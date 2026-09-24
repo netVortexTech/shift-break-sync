@@ -348,32 +348,6 @@ function StepViewer({
   );
 }
 
-/** Login pop-up: only the Google Sheets fix guide. */
-export function TrainingGuide({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [dontShow, setDontShow] = useState(false);
-
-  const close = () => {
-    if (dontShow) localStorage.setItem(STORAGE_KEY, 'true');
-    onOpenChange(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) close(); else onOpenChange(true); }}>
-      <DialogContent className="sm:max-w-lg">
-        <StepViewer
-          guide={FIX_SHEETS}
-          onDone={close}
-          footer={
-            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-              <Checkbox checked={dontShow} onCheckedChange={(v) => setDontShow(!!v)} />
-              Never show again / Usionyeshe tena
-            </label>
-          }
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 /** Start Tour: menu of all guides. */
 export function TourDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
