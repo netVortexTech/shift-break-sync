@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { ShieldCheck, ShieldX, Loader2, Trash2 } from 'lucide-react';
+import { ShieldCheck, ShieldX, Loader2, Trash2, Download } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { downloadXlsx } from '@/lib/excel';
 
 interface UserWithRole {
   id: string;
@@ -111,8 +112,22 @@ export function AdminManager() {
     return <p className="text-sm text-muted-foreground text-center py-4">No registered users found.</p>;
   }
 
+  const handleDownload = () => {
+    downloadXlsx('supervisors.xlsx', 'Supervisors', users.map(u => ({
+      Name: u.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+      Email: u.email,
+      Status: u.isAdmin ? 'Supervisor' : 'Pending approval',
+      'Signed up': new Date(u.created_at).toLocaleDateString(),
+    })));
+  };
+
   return (
     <div className="space-y-2">
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" className="gap-1.5" onClick={handleDownload}>
+          <Download className="w-3.5 h-3.5" /> Download Excel
+        </Button>
+      </div>
       {users.map(u => (
         <div
           key={u.id}
