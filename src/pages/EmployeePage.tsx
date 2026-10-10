@@ -73,11 +73,6 @@ export default function EmployeePage() {
             <p className="text-header-foreground/70 text-sm">
               {SHIFTS[activeShift].label} • Select your name and choose a lunch slot
             </p>
-            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-header-foreground/20 bg-header-foreground/10 px-3 py-1 text-xs font-semibold tracking-wide">
-              <span aria-hidden>🎉</span>
-              Happy Customer Service Week!
-              <span aria-hidden>💛</span>
-            </div>
           </div>
 
           <Link
