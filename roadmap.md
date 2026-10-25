@@ -1,3 +1,3 @@
-- [ ] Add a first-login password change dialog with matching new-password fields.
-- [ ] Set the requested temporary password and first-login flag on the external supervisor and super admin accounts.
-- [ ] Test password changes and account-specific persistence.
+- [x] Add a first-login password change dialog with matching new-password fields.
+- [x] Set the requested temporary password and first-login flag on the external supervisor and super admin accounts.
+- [x] Test password changes and account-specific persistence.
