@@ -1,5 +1,7 @@
 import { useAuth } from '@/context/AuthContext';
 import { Navigate } from 'react-router-dom';
+import { FirstLoginPasswordDialog } from '@/components/FirstLoginPasswordDialog';
+import { needsPasswordChange } from '@/lib/password-change';
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading, isAdmin } = useAuth();
@@ -30,6 +32,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+
+  if (needsPasswordChange(user)) return <FirstLoginPasswordDialog />;
 
   return <>{children}</>;
 }
