@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { LogIn, Home, Mail, Lock, ClipboardList, CalendarCheck, FileSpreadsheet } from 'lucide-react';
+import { LogIn, Home, Mail, Lock, ClipboardList, CalendarCheck, FileSpreadsheet, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
@@ -22,28 +22,51 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+
+  useEffect(() => {
+    document.title = `${isSignUp ? 'Create account' : 'Supervisor login'} · Lunch Break Scheduler`;
+  }, [isSignUp]);
+
+  const validate = () => {
+    const next: { email?: string; password?: string } = {};
+    if (!email.trim()) next.email = 'Enter your email address.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = 'Enter a valid email, like name@company.com.';
+    if (!password) next.password = 'Enter your password.';
+    else if (password.length < 6) next.password = 'Password must be at least 6 characters.';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || !validate()) return;
     setSubmitting(true);
 
-    if (isSignUp) {
-      const { error } = await signUp(email, password);
-      if (error) {
-        toast.error(error);
+    try {
+      if (isSignUp) {
+        const { error } = await signUp(email.trim(), password);
+        if (error) {
+          toast.error(error);
+        } else {
+          toast.success('Account created! Check your email to verify, then sign in.');
+          setIsSignUp(false);
+        }
       } else {
-        toast.success('Account created! Check your email to verify, then sign in.');
-        setIsSignUp(false);
+        const { error } = await signIn(email.trim(), password);
+        if (error) {
+          toast.error(error);
+        } else {
+          toast.success('Signed in');
+          navigate('/admin');
+        }
       }
-    } else {
-      const { error } = await signIn(email, password);
-      if (error) {
-        toast.error(error);
-      } else {
-        navigate('/admin');
-      }
+    } catch {
+      toast.error("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   return (
@@ -105,7 +128,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="bg-card rounded-2xl border p-6 shadow-lg shadow-foreground/5 space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="bg-card rounded-2xl border p-6 shadow-lg shadow-foreground/5 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <div className="relative">
@@ -113,13 +136,22 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   placeholder="admin@company.com"
                   value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  className="pl-9"
+                  onChange={e => { setEmail(e.target.value); if (errors.email) setErrors(p => ({ ...p, email: undefined })); }}
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? 'email-error' : undefined}
+                  className={`pl-9 ${errors.email ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                   required
                 />
               </div>
+              {errors.email && (
+                <p id="email-error" className="text-xs text-destructive flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  {errors.email}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -127,26 +159,45 @@ export default function LoginPage() {
                 <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   id="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   placeholder="••••••••"
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  className="pl-9"
+                  onChange={e => { setPassword(e.target.value); if (errors.password) setErrors(p => ({ ...p, password: undefined })); }}
+                  aria-invalid={!!errors.password}
+                  aria-describedby={errors.password ? 'password-error' : undefined}
+                  className={`pl-9 pr-10 ${errors.password ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                   required
                   minLength={6}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
+              {errors.password ? (
+                <p id="password-error" className="text-xs text-destructive flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  {errors.password}
+                </p>
+              ) : isSignUp ? (
+                <p className="text-xs text-muted-foreground">At least 6 characters.</p>
+              ) : null}
             </div>
-            <Button type="submit" className="w-full gap-2 shadow-md transition-transform hover:-translate-y-0.5" disabled={submitting}>
-              <LogIn className="w-4 h-4" />
-              {submitting ? 'Please wait...' : isSignUp ? 'Create Account' : 'Sign In'}
+            <Button type="submit" className="w-full gap-2 shadow-md hover:-translate-y-0.5" loading={submitting}>
+              {!submitting && <LogIn className="w-4 h-4" />}
+              {submitting ? (isSignUp ? 'Creating account…' : 'Signing in…') : isSignUp ? 'Create Account' : 'Sign In'}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
               {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
               <button
                 type="button"
                 className="text-primary-ink hover:underline font-medium"
-                onClick={() => setIsSignUp(!isSignUp)}
+                onClick={() => { setIsSignUp(!isSignUp); setErrors({}); }}
               >
                 {isSignUp ? 'Sign in' : 'Sign up'}
               </button>
