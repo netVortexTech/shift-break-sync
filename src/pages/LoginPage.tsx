@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Shield, LogIn, Home } from 'lucide-react';
+import { LogIn, Home } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
@@ -48,9 +48,7 @@ export default function LoginPage() {
         className="w-full max-w-sm"
       >
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 mb-4">
-            <Shield className="w-7 h-7 text-primary-ink" />
-          </div>
+          <img src="/betpawa-logo.svg" alt="betPawa" className="w-24 h-24 mx-auto mb-4" />
           <h1 className="font-heading text-2xl font-bold text-foreground">Supervisor Login</h1>
           <p className="text-sm text-muted-foreground mt-1">Sign in to manage lunch schedules</p>
         </div>

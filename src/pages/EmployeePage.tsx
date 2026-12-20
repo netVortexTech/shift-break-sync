@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { UtensilsCrossed, CalendarCheck, Send, Shield, EyeOff } from 'lucide-react';
+import { CalendarCheck, Send, Shield, EyeOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getShiftDate } from '@/lib/shifts';
 
@@ -67,7 +67,7 @@ export default function EmployeePage() {
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <UtensilsCrossed className="w-6 h-6 text-primary" />
+              <img src="/betpawa-logo.svg" alt="betPawa" className="w-12 h-12 shrink-0" />
               <h1 className="font-heading text-2xl font-bold">Lunch Break Scheduler</h1>
             </div>
             <p className="text-header-foreground/70 text-sm">
