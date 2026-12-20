@@ -6,57 +6,60 @@
 
 @layer base {
   :root {
-    --background: 220 20% 97%;
-    --foreground: 220 25% 10%;
+    --background: 220 10% 96%;
+    --foreground: 218 10% 16%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 25% 10%;
+    --card-foreground: 218 10% 16%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 25% 10%;
+    --popover-foreground: 218 10% 16%;
 
-    --primary: 220 70% 50%;
-    --primary-foreground: 0 0% 100%;
+    /* betPawa brand: lime #99E401 on charcoal #26292E */
+    --primary: 80 99% 45%;
+    --primary-foreground: 218 10% 16%;
+    /* Darker lime for text and icons on light backgrounds (readable) */
+    --primary-ink: 84 100% 24%;
 
-    --secondary: 220 15% 92%;
-    --secondary-foreground: 220 25% 20%;
+    --secondary: 218 8% 92%;
+    --secondary-foreground: 218 10% 16%;
 
-    --muted: 220 15% 94%;
-    --muted-foreground: 220 10% 46%;
+    --muted: 218 8% 94%;
+    --muted-foreground: 218 7% 40%;
 
-    --accent: 220 15% 92%;
-    --accent-foreground: 220 25% 20%;
+    --accent: 80 85% 93%;
+    --accent-foreground: 218 10% 16%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 15% 88%;
-    --input: 220 15% 88%;
-    --ring: 220 70% 50%;
+    --border: 218 9% 87%;
+    --input: 218 9% 87%;
+    --ring: 84 100% 24%;
 
     --radius: 0.75rem;
 
     /* Custom tokens */
-    --slot-available: 152 60% 42%;
-    --slot-available-bg: 152 60% 95%;
+    --slot-available: 84 100% 24%;
+    --slot-available-bg: 80 90% 93%;
     --slot-warning: 38 92% 50%;
     --slot-warning-bg: 38 92% 95%;
     --slot-full: 0 72% 51%;
     --slot-full-bg: 0 72% 96%;
-    --slot-pending: 220 70% 50%;
-    --slot-pending-bg: 220 70% 96%;
+    --slot-pending: 218 10% 30%;
+    --slot-pending-bg: 218 10% 93%;
 
-    --header-bg: 220 25% 10%;
+    --header-bg: 218 10% 16%;
     --header-foreground: 0 0% 100%;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 220 25% 10%;
-    --sidebar-primary: 220 70% 50%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 95%;
-    --sidebar-accent-foreground: 220 25% 10%;
-    --sidebar-border: 220 15% 90%;
-    --sidebar-ring: 220 70% 50%;
+    --sidebar-foreground: 218 10% 16%;
+    --sidebar-primary: 80 99% 45%;
+    --sidebar-primary-foreground: 218 10% 16%;
+    --sidebar-accent: 80 85% 93%;
+    --sidebar-accent-foreground: 218 10% 16%;
+    --sidebar-border: 218 9% 90%;
+    --sidebar-ring: 84 100% 24%;
 
     font-family: 'Inter', sans-serif;
   }
