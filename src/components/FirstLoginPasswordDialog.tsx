@@ -34,7 +34,7 @@ export function FirstLoginPasswordDialog() {
       <Dialog open>
         <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-lg [&>button]:hidden" onEscapeKeyDown={event => event.preventDefault()} onPointerDownOutside={event => event.preventDefault()} onInteractOutside={event => event.preventDefault()}>
           <DialogHeader>
-            <LockKeyhole className="h-7 w-7 text-primary mb-2" />
+            <LockKeyhole className="h-7 w-7 text-primary-ink mb-2" />
             <DialogTitle>Choose your password</DialogTitle>
             <DialogDescription>Replace your temporary password with a password of your own.</DialogDescription>
           </DialogHeader>
