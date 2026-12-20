@@ -3,6 +3,7 @@ import { useApp } from '@/context/AppContext';
 import { SlotGrid } from '@/components/SlotGrid';
 import { ScheduleView } from '@/components/ScheduleView';
 import { WelcomeParticles } from '@/components/WelcomeParticles';
+import { MadeBy } from '@/components/MadeBy';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SHIFTS } from '@/lib/shifts';
 import { Button } from '@/components/ui/button';
@@ -391,10 +392,13 @@ export default function EmployeePage() {
       {/* Footer */}
       <footer className="border-t bg-card/60">
         <div className="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-2">
-            <img src="/betpawa-logo.svg" alt="" className="w-5 h-5" />
-            betPawa • Lunch Break Scheduler
-          </span>
+          <div className="flex flex-col gap-1.5">
+            <span className="flex items-center gap-2">
+              <img src="/betpawa-logo.svg" alt="" className="w-5 h-5" />
+              betPawa • Lunch Break Scheduler
+            </span>
+            <MadeBy />
+          </div>
           <span>Need help? Ask your supervisor.</span>
         </div>
       </footer>
