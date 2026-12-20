@@ -27,7 +27,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
           </div>
           <h1 className="font-heading text-xl font-bold text-foreground mb-2">Access Denied</h1>
           <p className="text-sm text-muted-foreground mb-4">Your account is not approved as an admin yet. Ask an existing admin to grant you access.</p>
-          <a href="/" className="text-primary hover:underline text-sm font-medium">← Back to Employee Page</a>
+          <a href="/" className="text-primary-ink hover:underline text-sm font-medium">← Back to Employee Page</a>
         </div>
       </div>
     );
