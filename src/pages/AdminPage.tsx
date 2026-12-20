@@ -61,7 +61,7 @@ export default function AdminPage() {
     { label: 'Pending', value: pendingCount, color: 'text-slot-pending', bg: 'bg-slot-pending-bg' },
     { label: 'Approved', value: approvedCount, color: 'text-slot-available', bg: 'bg-slot-available-bg' },
     { label: 'Total Today', value: todayRequests.length, color: 'text-foreground', bg: 'bg-muted' },
-    { label: 'Active Shift', value: SHIFTS[activeShift].label, color: 'text-primary', bg: 'bg-primary/5' },
+    { label: 'Active Shift', value: SHIFTS[activeShift].label, color: 'text-primary-ink', bg: 'bg-primary/5' },
   ];
 
   return (
@@ -69,11 +69,11 @@ export default function AdminPage() {
       <TourDialog open={training.tourOpen} onOpenChange={training.setTourOpen} />
 
       {/* Header */}
-      <header className="bg-header text-header-foreground py-5 px-4 border-b border-header-foreground/10">
+      <header className="bg-header text-header-foreground py-5 px-4 border-b-4 border-primary">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-header-foreground/15 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
                 <Shield className="w-5 h-5" />
               </div>
               <div>
@@ -177,7 +177,7 @@ export default function AdminPage() {
               <ClipboardList className="w-4 h-4" />
               Requests
               {pendingCount > 0 && (
-                <span className="ml-1 bg-slot-pending text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                <span className="ml-1 bg-slot-pending text-header-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full">
                   {pendingCount}
                 </span>
               )}
@@ -233,7 +233,7 @@ export default function AdminPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <UsersRound className="w-5 h-5 text-primary" />
+                  <UsersRound className="w-5 h-5 text-primary-ink" />
                   Slot Capacity
                 </CardTitle>
                 <CardDescription>
@@ -281,7 +281,7 @@ export default function AdminPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <FileSpreadsheet className="w-5 h-5 text-primary" />
+                  <FileSpreadsheet className="w-5 h-5 text-primary-ink" />
                   Google Sheets Sync
                 </CardTitle>
                 <CardDescription>
@@ -335,7 +335,7 @@ export default function AdminPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-primary" />
+                  <ShieldCheck className="w-5 h-5 text-primary-ink" />
                   Manage Supervisors
                 </CardTitle>
                 <CardDescription>Approve or revoke admin access for registered users</CardDescription>
@@ -348,7 +348,7 @@ export default function AdminPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Users className="w-5 h-5 text-primary" />
+                  <Users className="w-5 h-5 text-primary-ink" />
                   Manage Employees
                 </CardTitle>
                 <CardDescription>Add or remove employees from the scheduling system</CardDescription>
