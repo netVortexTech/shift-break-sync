@@ -137,7 +137,7 @@ export function AdminManager() {
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                  onlineIds.has(u.id) ? 'bg-emerald-500 ring-2 ring-emerald-500/25' : 'bg-muted-foreground/40'
+                  onlineIds.has(u.id) ? 'bg-primary ring-2 ring-primary/30' : 'bg-muted-foreground/40'
                 }`}
                 aria-hidden
               />
@@ -146,7 +146,7 @@ export function AdminManager() {
             <p className="text-xs text-muted-foreground">
               {u.isAdmin ? '✅ Supervisor' : '⏳ Pending approval'}
               {' · '}
-              <span className={onlineIds.has(u.id) ? 'text-emerald-600 font-medium' : ''}>
+              <span className={onlineIds.has(u.id) ? 'text-primary-ink font-medium' : ''}>
                 {onlineIds.has(u.id) ? 'Online' : 'Offline'}
               </span>
             </p>

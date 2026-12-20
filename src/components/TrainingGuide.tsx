@@ -312,7 +312,7 @@ function StepViewer({
 
       <div className="rounded-xl border bg-card p-4 space-y-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary-ink flex items-center justify-center shrink-0">
             <Icon className="w-5 h-5" />
           </div>
           <div>
@@ -377,7 +377,7 @@ export function TourDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                     onClick={() => setActiveId(g.id)}
                     className="w-full text-left flex items-center gap-3 rounded-xl border bg-card p-3 hover:bg-muted/60 transition-colors"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary-ink flex items-center justify-center shrink-0">
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -385,7 +385,7 @@ export function TourDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                       <p className="text-xs text-muted-foreground truncate">{g.en.subtitle}</p>
                     </div>
                     {g.priority === 3 && (
-                      <span className="text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-full shrink-0">
+                      <span className="text-[10px] font-bold text-primary-ink bg-primary/10 px-1.5 py-0.5 rounded-full shrink-0">
                         KEY
                       </span>
                     )}

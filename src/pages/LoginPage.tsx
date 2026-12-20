@@ -49,7 +49,7 @@ export default function LoginPage() {
       >
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 mb-4">
-            <Shield className="w-7 h-7 text-primary" />
+            <Shield className="w-7 h-7 text-primary-ink" />
           </div>
           <h1 className="font-heading text-2xl font-bold text-foreground">Supervisor Login</h1>
           <p className="text-sm text-muted-foreground mt-1">Sign in to manage lunch schedules</p>
@@ -87,7 +87,7 @@ export default function LoginPage() {
             {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
             <button
               type="button"
-              className="text-primary hover:underline font-medium"
+              className="text-primary-ink hover:underline font-medium"
               onClick={() => setIsSignUp(!isSignUp)}
             >
               {isSignUp ? 'Sign in' : 'Sign up'}

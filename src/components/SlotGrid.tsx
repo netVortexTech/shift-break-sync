@@ -43,7 +43,7 @@ export function SlotGrid({ onSelect, disabled }: SlotGridProps) {
         }
         if (isSelected && !isFull) {
           statusClass = 'bg-primary/15 border-primary ring-2 ring-primary/30 shadow-lg';
-          textClass = 'text-primary';
+          textClass = 'text-primary-ink';
         }
 
         return (
