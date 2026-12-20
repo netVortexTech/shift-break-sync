@@ -63,11 +63,11 @@ export default function EmployeePage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="bg-header text-header-foreground py-6 px-4">
+      <header className="bg-header text-header-foreground py-6 px-4 border-b-4 border-primary">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <UtensilsCrossed className="w-6 h-6" />
+              <UtensilsCrossed className="w-6 h-6 text-primary" />
               <h1 className="font-heading text-2xl font-bold">Lunch Break Scheduler</h1>
             </div>
             <p className="text-header-foreground/70 text-sm">
@@ -103,7 +103,7 @@ export default function EmployeePage() {
               className="bg-card rounded-2xl border p-5 shadow-sm"
             >
               <h2 className="font-heading font-semibold text-lg mb-4 flex items-center gap-2">
-                <CalendarCheck className="w-5 h-5 text-primary" />
+                <CalendarCheck className="w-5 h-5 text-primary-ink" />
                 Book Your Lunch
               </h2>
 
