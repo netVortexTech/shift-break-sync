@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { toast } from 'sonner';
-import { ShieldCheck, ShieldX, Loader2, Trash2, Download } from 'lucide-react';
+import { ShieldCheck, ShieldX, Trash2, Download, Hourglass, RefreshCw, AlertCircle, UserRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { downloadXlsx } from '@/lib/excel';
 
@@ -13,17 +15,20 @@ interface UserWithRole {
   isAdmin: boolean;
 }
 
+type Confirm = { kind: 'revoke' | 'delete'; user: UserWithRole } | null;
+
 export function AdminManager() {
   const { user, onlineIds } = useAuth();
   const [users, setUsers] = useState<UserWithRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [acting, setActing] = useState<string | null>(null);
-
+  const [confirm, setConfirm] = useState<Confirm>(null);
 
   const fetchUsers = useCallback(async () => {
     const { data: allUsers, error } = await supabase.rpc('get_all_users');
     if (error) {
-      toast.error('Failed to load users');
+      setLoadError(true);
       setLoading(false);
       return;
     }
@@ -39,6 +44,7 @@ export function AdminManager() {
         isAdmin: adminIds.has(u.id),
       }))
     );
+    setLoadError(false);
     setLoading(false);
   }, []);
 
@@ -55,62 +61,48 @@ export function AdminManager() {
     return () => { supabase.removeChannel(channel); };
   }, [fetchUsers]);
 
-  const grantAdmin = async (userId: string) => {
-    setActing(userId);
-    const { error } = await supabase.from('user_roles').insert({ user_id: userId, role: 'admin' as any, granted_by: user?.id });
+  const retry = () => {
+    setLoading(true);
+    setLoadError(false);
+    fetchUsers();
+  };
+
+  const grantAdmin = async (target: UserWithRole) => {
+    if (acting) return;
+    setActing(target.id);
+    const { error } = await supabase.from('user_roles').insert({ user_id: target.id, role: 'admin' as any, granted_by: user?.id });
     if (error) {
-      toast.error('Failed to grant supervisor access');
+      toast.error(`Couldn't give ${target.email} supervisor access. Try again.`);
     } else {
-      toast.success('Supervisor access granted');
-      // Optimistic update
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, isAdmin: true } : u));
+      toast.success(`${target.email} is now a supervisor`);
+      setUsers(prev => prev.map(u => u.id === target.id ? { ...u, isAdmin: true } : u));
     }
     setActing(null);
   };
 
-  const revokeAdmin = async (userId: string) => {
-    if (userId === user?.id) {
-      toast.error("You can't revoke your own supervisor access");
-      return;
-    }
-    setActing(userId);
-    const { error } = await supabase.from('user_roles').delete().eq('user_id', userId).eq('role', 'admin');
-    if (error) {
-      toast.error('Failed to revoke supervisor access');
-    } else {
-      toast.success('Supervisor access revoked');
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, isAdmin: false } : u));
-    }
+  const revokeAdmin = async (target: UserWithRole) => {
+    setActing(target.id);
+    const { error } = await supabase.from('user_roles').delete().eq('user_id', target.id).eq('role', 'admin');
     setActing(null);
+    if (error) {
+      toast.error(`Couldn't revoke access for ${target.email}. Try again.`);
+      throw error;
+    }
+    toast.success(`Supervisor access revoked for ${target.email}`);
+    setUsers(prev => prev.map(u => u.id === target.id ? { ...u, isAdmin: false } : u));
   };
 
-  const deleteUser = async (userId: string) => {
-    if (userId === user?.id) {
-      toast.error("You can't delete yourself");
-      return;
-    }
-    setActing(userId);
-    const { error } = await supabase.rpc('delete_user', { _user_id: userId });
-    if (error) {
-      toast.error('Failed to delete user');
-    } else {
-      setUsers(prev => prev.filter(u => u.id !== userId));
-      toast.success('User removed');
-    }
+  const deleteUser = async (target: UserWithRole) => {
+    setActing(target.id);
+    const { error } = await supabase.rpc('delete_user', { _user_id: target.id });
     setActing(null);
+    if (error) {
+      toast.error(`Couldn't delete ${target.email}. Try again.`);
+      throw error;
+    }
+    setUsers(prev => prev.filter(u => u.id !== target.id));
+    toast.success(`${target.email} was deleted`);
   };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (users.length === 0) {
-    return <p className="text-sm text-muted-foreground text-center py-4">No registered users found.</p>;
-  }
 
   const handleDownload = () => {
     downloadXlsx('supervisors.xlsx', 'Supervisors', users.map(u => ({
@@ -119,79 +111,134 @@ export function AdminManager() {
       Status: u.isAdmin ? 'Supervisor' : 'Pending approval',
       'Signed up': new Date(u.created_at).toLocaleDateString(),
     })));
+    toast.success('Supervisor list downloaded');
   };
+
+  if (loading) {
+    return (
+      <div className="space-y-2" aria-busy="true" aria-label="Loading supervisors">
+        {[0, 1, 2].map(i => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center text-center gap-2 py-6 rounded-xl border border-destructive/30 bg-destructive/5">
+        <AlertCircle className="w-6 h-6 text-destructive" />
+        <p className="text-sm font-medium">Couldn't load the user list</p>
+        <p className="text-xs text-muted-foreground">Check your connection, then try again.</p>
+        <Button size="sm" variant="outline" className="gap-1.5 mt-1" onClick={retry}>
+          <RefreshCw className="w-3.5 h-3.5" /> Try again
+        </Button>
+      </div>
+    );
+  }
+
+  if (users.length === 0) {
+    return <p className="text-sm text-muted-foreground text-center py-4">No registered users found.</p>;
+  }
 
   return (
     <div className="space-y-2">
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={open => { if (!open) setConfirm(null); }}
+        title={confirm?.kind === 'delete' ? 'Delete this account?' : 'Revoke supervisor access?'}
+        description={
+          confirm?.kind === 'delete'
+            ? `${confirm.user.email} will be permanently deleted and can't sign in again. This can't be undone.`
+            : `${confirm?.user.email ?? ''} will lose access to the Supervisor Dashboard. You can approve them again later.`
+        }
+        confirmLabel={confirm?.kind === 'delete' ? 'Delete account' : 'Revoke access'}
+        onConfirm={() => (confirm?.kind === 'delete' ? deleteUser(confirm.user) : confirm ? revokeAdmin(confirm.user) : undefined)}
+      />
+
       <div className="flex justify-end">
         <Button size="sm" variant="outline" className="gap-1.5" onClick={handleDownload}>
           <Download className="w-3.5 h-3.5" /> Download Excel
         </Button>
       </div>
-      {users.map(u => (
-        <div
-          key={u.id}
-          className="flex items-center justify-between rounded-xl border bg-background px-4 py-3"
-        >
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                  onlineIds.has(u.id) ? 'bg-primary ring-2 ring-primary/30' : 'bg-muted-foreground/40'
-                }`}
-                aria-hidden
-              />
-              <p className="text-sm font-medium text-foreground truncate">{u.email}</p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {u.isAdmin ? '✅ Supervisor' : '⏳ Pending approval'}
-              {' · '}
-              <span className={onlineIds.has(u.id) ? 'text-primary-ink font-medium' : ''}>
-                {onlineIds.has(u.id) ? 'Online' : 'Offline'}
-              </span>
-            </p>
-          </div>
-          <div className="flex-shrink-0 ml-3">
-            {u.id === user?.id ? (
-              <span className="text-xs text-muted-foreground italic">You</span>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                {u.isAdmin ? (
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    className="gap-1.5"
-                    disabled={acting === u.id}
-                    onClick={() => revokeAdmin(u.id)}
-                  >
-                    {acting === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldX className="w-3.5 h-3.5" />}
-                    Revoke
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    className="gap-1.5"
-                    disabled={acting === u.id}
-                    onClick={() => grantAdmin(u.id)}
-                  >
-                    {acting === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-                    Approve
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 border-destructive/50 text-destructive hover:bg-destructive/10"
-                  disabled={acting === u.id}
-                  onClick={() => deleteUser(u.id)}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </Button>
+      {users.map(u => {
+        const online = onlineIds.has(u.id);
+        const isMe = u.id === user?.id;
+        return (
+          <div
+            key={u.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background px-4 py-3 transition-colors hover:border-primary/40"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative shrink-0">
+                <span className="w-9 h-9 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
+                  <UserRound className="w-4 h-4" />
+                </span>
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-background ${online ? 'bg-primary' : 'bg-muted-foreground/40'}`}
+                  aria-hidden
+                />
               </div>
-            )}
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">{u.email}</p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  {u.isAdmin ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slot-available-bg text-slot-available px-2 py-0.5 text-[11px] font-medium">
+                      <ShieldCheck className="w-3 h-3" /> Supervisor
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slot-warning-bg text-slot-warning px-2 py-0.5 text-[11px] font-medium">
+                      <Hourglass className="w-3 h-3" /> Pending approval
+                    </span>
+                  )}
+                  <span className={`text-[11px] ${online ? 'text-primary-ink font-medium' : 'text-muted-foreground'}`}>
+                    {online ? 'Online' : 'Offline'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="shrink-0">
+              {isMe ? (
+                <span className="text-xs text-muted-foreground italic">You</span>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  {u.isAdmin ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="gap-1.5"
+                      disabled={!!acting}
+                      onClick={() => setConfirm({ kind: 'revoke', user: u })}
+                    >
+                      <ShieldX className="w-3.5 h-3.5" />
+                      Revoke
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      className="gap-1.5"
+                      loading={acting === u.id}
+                      disabled={!!acting}
+                      onClick={() => grantAdmin(u)}
+                    >
+                      {acting !== u.id && <ShieldCheck className="w-3.5 h-3.5" />}
+                      Approve
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5 border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={!!acting}
+                    onClick={() => setConfirm({ kind: 'delete', user: u })}
+                    aria-label={`Delete ${u.email}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

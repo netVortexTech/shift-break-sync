@@ -22,7 +22,7 @@ export function SlotGrid({ onSelect, disabled }: SlotGridProps) {
   };
 
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
       {slots.map((slot, i) => {
         const range = formatSlotRange(slot);
         const count = getSlotCount(range);
@@ -49,12 +49,14 @@ export function SlotGrid({ onSelect, disabled }: SlotGridProps) {
         return (
           <motion.button
             key={slot.id}
+            type="button"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.03 }}
             whileTap={!isFull && !disabled ? { scale: 0.93 } : undefined}
             disabled={isFull || disabled}
             onClick={() => handleSelect(range)}
+            aria-pressed={isSelected}
             className={`relative p-4 rounded-xl border-2 transition-all duration-200 ${statusClass} ${
               isFull || disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:shadow-md active:scale-[0.97]'
             }`}

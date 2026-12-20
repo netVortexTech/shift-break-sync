@@ -1,4 +1,4 @@
-import { useApp } from '@/context/AppContext';
+import { useApp, SheetSyncError } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { ShiftSelector } from '@/components/ShiftSelector';
 import { PendingRequests } from '@/components/PendingRequests';
@@ -6,6 +6,8 @@ import { ScheduleView } from '@/components/ScheduleView';
 import { EmployeeManager } from '@/components/EmployeeManager';
 import { AdminManager } from '@/components/AdminManager';
 import { WelcomeParticles } from '@/components/WelcomeParticles';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { SHIFTS, getShiftDate } from '@/lib/shifts';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -17,7 +19,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   RotateCcw, ClipboardList, CalendarCheck, Link as LinkIcon, FileSpreadsheet, LogOut, CheckCheck, Users, Eye, EyeOff,
   Home, ShieldCheck, RefreshCw, UsersRound, Minus, Plus, GraduationCap, Settings, Menu, Hourglass, CircleCheck,
-  ListChecks, Sun, Moon, Sunset, Clock, ChevronRight,
+  ListChecks, Sun, Moon, Sunset, Clock, ChevronRight, AlertCircle, Save,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ShiftName } from '@/types/lunch';
@@ -72,7 +74,7 @@ function SidebarContent({ idPrefix, section, pendingCount, onSelect, onStartTour
               type="button"
               onClick={() => onSelect(s.id)}
               aria-current={active ? 'page' : undefined}
-              className={`group relative w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`group relative w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 active ? 'text-primary-foreground' : 'text-header-foreground/75 hover:text-header-foreground hover:bg-header-foreground/5'
               }`}
             >
@@ -130,7 +132,7 @@ function SidebarContent({ idPrefix, section, pendingCount, onSelect, onStartTour
 }
 
 export default function AdminPage() {
-  const { activeShift, resetSchedule, requests, spreadsheetId, setSpreadsheetId, bulkApprove, slotsVisible, setSlotsVisible, regenerateSheet, maxPerSlot, setMaxPerSlot, resyncShift } = useApp();
+  const { activeShift, resetSchedule, requests, spreadsheetId, setSpreadsheetId, bulkApprove, slotsVisible, setSlotsVisible, regenerateSheet, maxPerSlot, setMaxPerSlot, resyncShift, ready } = useApp();
   const { signOut } = useAuth();
   const training = useTrainingGuide();
   const [sheetInput, setSheetInput] = useState(spreadsheetId);
@@ -138,6 +140,12 @@ export default function AdminPage() {
   const [resyncing, setResyncing] = useState(false);
   const [section, setSection] = useState<Section>(readSectionFromHash);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [savingSheet, setSavingSheet] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [capacityBusy, setCapacityBusy] = useState<ShiftName | null>(null);
+  const [togglingSlots, setTogglingSlots] = useState(false);
 
   useEffect(() => { setSheetInput(spreadsheetId); }, [spreadsheetId]);
   const shiftDate = getShiftDate(activeShift);
@@ -147,6 +155,10 @@ export default function AdminPage() {
   const approvedCount = todayRequests.filter(r => r.status === 'approved').length;
   const current = SECTIONS.find(s => s.id === section) ?? SECTIONS[0];
   const CurrentIcon = current.icon;
+
+  useEffect(() => {
+    document.title = `${current.label} · Supervisor Dashboard`;
+  }, [current.label]);
 
   const selectSection = (next: Section) => {
     setSection(next);
@@ -164,26 +176,83 @@ export default function AdminPage() {
     training.start();
   };
 
-  const handleReset = () => {
-    if (confirm('Reset all requests for today? This cannot be undone.')) {
-      resetSchedule();
-      toast.success('Schedule has been reset');
+  const confirmReset = async () => {
+    try {
+      await resetSchedule();
+      toast.success("Schedule reset. Today's requests were cleared.");
+    } catch (e) {
+      toast.error("Couldn't reset the schedule. Check your connection and try again.");
+      throw e;
     }
   };
 
   const handleBulkApprove = async () => {
+    if (approving) return;
     if (pendingCount === 0) {
       toast.info('No pending requests to approve');
       return;
     }
-    await bulkApprove();
-    toast.success(`Approved ${pendingCount} request${pendingCount > 1 ? 's' : ''}`);
+    const count = pendingCount;
+    setApproving(true);
+    try {
+      await bulkApprove();
+      toast.success(`Approved ${count} request${count > 1 ? 's' : ''}`);
+    } catch (e) {
+      if (e instanceof SheetSyncError) {
+        toast.warning(`Approved ${count} request${count > 1 ? 's' : ''}, but Google Sheets didn't update. Use Re-sync to try again.`);
+      } else {
+        toast.error("Couldn't approve the requests. Check your connection and try again.");
+      }
+    } finally {
+      setApproving(false);
+    }
   };
 
-  const handleCopyLink = () => {
+  const toggleSlots = async (checked: boolean) => {
+    if (togglingSlots) return;
+    setTogglingSlots(true);
+    try {
+      await setSlotsVisible(checked);
+      toast.success(checked ? 'Slots are now visible to employees' : 'Slots are now hidden from employees');
+    } catch {
+      toast.error("Couldn't update slot visibility. Try again.");
+    } finally {
+      setTogglingSlots(false);
+    }
+  };
+
+  const saveSheet = async () => {
+    if (savingSheet) return;
+    const value = sheetInput.trim();
+    if (!value) {
+      setSheetError('Paste the Google Sheet link or its ID.');
+      return;
+    }
+    const looksValid = /\/spreadsheets\/d\/[a-zA-Z0-9-_]+/.test(value) || /^[a-zA-Z0-9-_]{20,}$/.test(value);
+    if (!looksValid) {
+      setSheetError("That doesn't look like a Google Sheet link or ID. Copy the full link from the sheet's address bar.");
+      return;
+    }
+    setSheetError(null);
+    setSavingSheet(true);
+    try {
+      await setSpreadsheetId(value);
+      toast.success('Google Sheet saved. New approvals will sync to it.');
+    } catch {
+      toast.error("Couldn't save the sheet. Check your connection and try again.");
+    } finally {
+      setSavingSheet(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
     const url = 'https://docs.google.com/spreadsheets/d/1yeg0Kj4c_GfVFW7LIA6VM9t2D1GEPzVZRGEhPC7Nnjs/';
-    navigator.clipboard.writeText(url);
-    toast.success('Google Sheets link copied to clipboard!');
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Google Sheets link copied to clipboard!');
+    } catch {
+      toast.error("Couldn't copy automatically. Open the sheet from Settings → Google Sheets Sync.");
+    }
   };
 
   const stats = [
@@ -199,6 +268,14 @@ export default function AdminPage() {
     <div className="min-h-screen bg-background lg:flex">
       <WelcomeParticles area="admin" />
       <TourDialog open={training.tourOpen} onOpenChange={training.setTourOpen} />
+      <ConfirmDialog
+        open={resetOpen}
+        onOpenChange={setResetOpen}
+        title="Reset today's schedule?"
+        description="This deletes every request for today's shifts and tonight's night shift, including approved breaks. This can't be undone."
+        confirmLabel="Reset schedule"
+        onConfirm={confirmReset}
+      />
 
       {/* Sidebar — desktop */}
       <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0 bg-header text-header-foreground border-r-4 border-primary">
@@ -275,17 +352,16 @@ export default function AdminPage() {
                 <span className="text-xs font-medium">Slots</span>
                 <Switch
                   checked={slotsVisible}
-                  onCheckedChange={(checked) => {
-                    setSlotsVisible(checked);
-                    toast.success(checked ? 'Slots are now visible' : 'Slots are now hidden');
-                  }}
+                  disabled={togglingSlots || !ready}
+                  onCheckedChange={toggleSlots}
+                  aria-label="Show slots to employees"
                 />
               </div>
             </div>
             <div className="flex gap-2 flex-wrap">
-              <Button size="sm" onClick={handleBulkApprove} disabled={pendingCount === 0} className="h-9 gap-1.5">
-                <CheckCheck className="w-4 h-4" />
-                Approve All ({pendingCount})
+              <Button size="sm" onClick={handleBulkApprove} loading={approving} disabled={pendingCount === 0} className="h-9 gap-1.5">
+                {!approving && <CheckCheck className="w-4 h-4" />}
+                {approving ? 'Approving…' : `Approve All (${pendingCount})`}
               </Button>
               <Button
                 size="sm"
@@ -307,7 +383,7 @@ export default function AdminPage() {
                 <RefreshCw className={`w-4 h-4 ${resyncing ? 'animate-spin' : ''}`} />
                 {resyncing ? 'Re-syncing…' : `Re-sync ${SHIFTS[activeShift].label}`}
               </Button>
-              <Button variant="destructive" size="sm" onClick={handleReset} className="h-9 gap-1.5">
+              <Button variant="destructive" size="sm" onClick={() => setResetOpen(true)} className="h-9 gap-1.5">
                 <RotateCcw className="w-4 h-4" />
                 Reset
               </Button>
@@ -332,7 +408,11 @@ export default function AdminPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">{stat.label}</p>
-                        <p className={`font-heading font-bold text-xl truncate ${stat.tone}`}>{stat.value}</p>
+                        {ready ? (
+                          <p className={`font-heading font-bold text-xl truncate ${stat.tone}`}>{stat.value}</p>
+                        ) : (
+                          <Skeleton className="h-6 w-12 mt-1" />
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -397,14 +477,18 @@ export default function AdminPage() {
                       {(['night', 'morning', 'afternoon'] as ShiftName[]).map(shift => {
                         const value = maxPerSlot[shift];
                         const ShiftIcon = SHIFT_ICONS[shift] ?? Clock;
+                        const busy = capacityBusy === shift;
                         const update = async (next: number) => {
                           const clamped = Math.min(10, Math.max(1, next));
-                          if (clamped === value) return;
+                          if (clamped === value || capacityBusy) return;
+                          setCapacityBusy(shift);
                           try {
                             await setMaxPerSlot(shift, clamped);
                             toast.success(`${SHIFTS[shift].label}: ${clamped} per slot`);
                           } catch {
-                            toast.error('Failed to update capacity');
+                            toast.error("Couldn't update capacity. Check your connection and try again.");
+                          } finally {
+                            setCapacityBusy(null);
                           }
                         };
                         return (
@@ -414,7 +498,7 @@ export default function AdminPage() {
                               {SHIFTS[shift].label}
                             </span>
                             <div className="flex items-center gap-2">
-                              <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => update(value - 1)} disabled={value <= 1} aria-label={`Decrease ${SHIFTS[shift].label} capacity`}>
+                              <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => update(value - 1)} disabled={value <= 1 || busy} aria-label={`Decrease ${SHIFTS[shift].label} capacity`}>
                                 <Minus className="w-3.5 h-3.5" />
                               </Button>
                               <Input
@@ -425,7 +509,7 @@ export default function AdminPage() {
                                 onChange={e => update(parseInt(e.target.value, 10) || 1)}
                                 className="w-16 h-8 text-center text-sm"
                               />
-                              <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => update(value + 1)} disabled={value >= 10} aria-label={`Increase ${SHIFTS[shift].label} capacity`}>
+                              <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => update(value + 1)} disabled={value >= 10 || busy} aria-label={`Increase ${SHIFTS[shift].label} capacity`}>
                                 <Plus className="w-3.5 h-3.5" />
                               </Button>
                             </div>
@@ -442,26 +526,32 @@ export default function AdminPage() {
                         Google Sheets Sync
                       </CardTitle>
                       <CardDescription>
-                        Paste the Spreadsheet ID to auto-sync approved requests. The sheet must be shared with the service account.
+                        Paste the Google Sheet link (or its ID) to auto-sync approved requests. The sheet must be shared with the service account.
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder="Spreadsheet ID (from the URL)"
-                          value={sheetInput}
-                          onChange={e => setSheetInput(e.target.value)}
-                          className="text-sm"
-                        />
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setSpreadsheetId(sheetInput);
-                            toast.success('Spreadsheet ID saved!');
-                          }}
-                        >
-                          Save
-                        </Button>
+                      <div>
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder="Google Sheet link or ID"
+                            value={sheetInput}
+                            onChange={e => { setSheetInput(e.target.value); if (sheetError) setSheetError(null); }}
+                            onKeyDown={e => e.key === 'Enter' && saveSheet()}
+                            aria-invalid={!!sheetError}
+                            aria-describedby={sheetError ? 'sheet-error' : undefined}
+                            className={`text-sm ${sheetError ? 'border-destructive focus-visible:ring-destructive' : ''}`}
+                          />
+                          <Button size="sm" className="h-10 gap-1.5" loading={savingSheet} onClick={saveSheet}>
+                            {!savingSheet && <Save className="w-4 h-4" />}
+                            {savingSheet ? 'Saving…' : 'Save'}
+                          </Button>
+                        </div>
+                        {sheetError && (
+                          <p id="sheet-error" className="mt-1.5 text-xs text-destructive flex items-start gap-1">
+                            <AlertCircle className="w-3.5 h-3.5 mt-px shrink-0" />
+                            {sheetError}
+                          </p>
+                        )}
                       </div>
                       <Button
                         size="sm"

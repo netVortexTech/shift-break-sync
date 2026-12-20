@@ -1,23 +1,30 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { SlotGrid } from '@/components/SlotGrid';
 import { ScheduleView } from '@/components/ScheduleView';
 import { WelcomeParticles } from '@/components/WelcomeParticles';
+import { Skeleton } from '@/components/ui/skeleton';
 import { SHIFTS } from '@/lib/shifts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { CalendarCheck, Send, Shield, EyeOff, Search, UserRound, Check, Clock, ListChecks, CalendarDays } from 'lucide-react';
+import { CalendarCheck, Send, Shield, EyeOff, Search, UserRound, Check, Clock, ListChecks, CalendarDays, Hourglass, CircleCheck, Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getShiftDate } from '@/lib/shifts';
 
 export default function EmployeePage() {
-  const { employees, activeShift, addRequest, requests, slotsVisible } = useApp();
+  const { employees, activeShift, addRequest, requests, slotsVisible, ready } = useApp();
 
   const [selectedEmployee, setSelectedEmployee] = useState('');
   const [selectedSlot, setSelectedSlot] = useState('');
   const [search, setSearch] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Book your lunch · Lunch Break Scheduler';
+  }, []);
 
   const shiftDate = getShiftDate(activeShift);
   const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
@@ -27,21 +34,32 @@ export default function EmployeePage() {
     name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const hasExisting = selectedEmployee && requests.some(
-    r =>
-      r.employeeName === selectedEmployee &&
-      r.shift === activeShift &&
-      r.date === shiftDate &&
-      r.status !== 'rejected'
-  );
+  const existingRequest = selectedEmployee
+    ? requests.find(
+        r =>
+          r.employeeName === selectedEmployee &&
+          r.shift === activeShift &&
+          r.date === shiftDate &&
+          r.status !== 'rejected'
+      )
+    : undefined;
+  const hasExisting = !!existingRequest;
+  const exactMatch = filteredEmployees.find(n => n.toLowerCase() === search.trim().toLowerCase());
 
   const steps = [
     { n: 1, label: 'Your name', done: !!selectedEmployee },
-    { n: 2, label: 'Pick a slot', done: !!selectedSlot },
-    { n: 3, label: 'Submit', done: false },
+    { n: 2, label: 'Pick a slot', done: !!selectedSlot || hasExisting },
+    { n: 3, label: 'Submit', done: justSubmitted || hasExisting },
   ];
 
+  const pickEmployee = (name: string) => {
+    setSelectedEmployee(name);
+    setSearch(name);
+    setJustSubmitted(false);
+  };
+
   const handleSubmit = async () => {
+    if (submitting) return;
     if (!selectedEmployee || !selectedSlot) {
       toast.error('Please select your name and a time slot');
       return;
@@ -52,9 +70,11 @@ export default function EmployeePage() {
       return;
     }
 
+    setSubmitting(true);
     try {
       await addRequest(selectedEmployee, selectedSlot);
-      toast.success('Request submitted for approval!');
+      toast.success('Request sent! Your supervisor will review it shortly.');
+      setJustSubmitted(true);
       setSelectedSlot('');
     } catch (err: any) {
       const msg = err?.message || '';
@@ -63,8 +83,10 @@ export default function EmployeePage() {
       } else if (msg.includes('already has a request')) {
         toast.error('You already have a request for this shift. Only one slot per shift is allowed.');
       } else {
-        toast.error('Failed to submit request. Please try again.');
+        toast.error("Couldn't send your request. Check your connection and try again.");
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -113,10 +135,10 @@ export default function EmployeePage() {
           </div>
           <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border bg-card">
             <span className="relative flex h-2.5 w-2.5">
-              {slotsVisible && <span className="absolute inline-flex h-full w-full rounded-full bg-primary opacity-75 animate-ping" />}
-              <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${slotsVisible ? 'bg-primary' : 'bg-muted-foreground/40'}`} />
+              {ready && slotsVisible && <span className="absolute inline-flex h-full w-full rounded-full bg-primary opacity-75 animate-ping" />}
+              <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${ready && slotsVisible ? 'bg-primary' : 'bg-muted-foreground/40'}`} />
             </span>
-            {slotsVisible ? 'Booking open' : 'Booking not open yet'}
+            {!ready ? 'Checking booking status…' : slotsVisible ? 'Booking open' : 'Booking not open yet'}
           </div>
         </div>
 
@@ -162,14 +184,24 @@ export default function EmployeePage() {
                   <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
                     id="employee-search"
-                    placeholder="Type your name..."
+                    placeholder={ready ? 'Type your name...' : 'Loading names…'}
                     value={search}
                     autoComplete="off"
-                    className="pl-9"
+                    className={`pl-9 ${search && !selectedEmployee && filteredEmployees.length === 0 ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                     onChange={(e) => {
                       setSearch(e.target.value);
                       setSelectedEmployee('');
+                      setJustSubmitted(false);
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !selectedEmployee) {
+                        const only = filteredEmployees.length === 1 ? filteredEmployees[0] : exactMatch;
+                        if (only) pickEmployee(only);
+                      }
+                    }}
+                    disabled={!ready}
+                    aria-invalid={!!search && !selectedEmployee && filteredEmployees.length === 0}
+                    aria-describedby="employee-search-hint"
                   />
 
                   {search && !selectedEmployee && (
@@ -183,10 +215,7 @@ export default function EmployeePage() {
                           <button
                             type="button"
                             key={name}
-                            onClick={() => {
-                              setSelectedEmployee(name);
-                              setSearch(name);
-                            }}
+                            onClick={() => pickEmployee(name)}
                             className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-accent focus:bg-accent focus:outline-none transition-colors"
                           >
                             <UserRound className="w-4 h-4 text-muted-foreground" />
@@ -195,12 +224,19 @@ export default function EmployeePage() {
                         ))
                       ) : (
                         <div className="px-3 py-2 text-sm text-muted-foreground">
-                          No match found
+                          No match for “{search.trim()}”. Check the spelling or ask your supervisor to add you.
                         </div>
                       )}
                     </motion.div>
                   )}
                 </div>
+
+                {!selectedEmployee && (
+                  <p id="employee-search-hint" className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
+                    <Info className="w-3.5 h-3.5" />
+                    Start typing, then pick your name from the list.
+                  </p>
+                )}
 
                 {/* Selected indicator */}
                 {selectedEmployee && (
@@ -216,20 +252,48 @@ export default function EmployeePage() {
                 )}
               </div>
 
-              {/* Existing warning */}
-              {hasExisting && (
-                <div className="mb-4 p-3 rounded-lg bg-slot-warning-bg border border-slot-warning/30 text-sm text-slot-warning">
-                  You already have a pending or approved request for this shift.
-                </div>
+              {/* Existing request status */}
+              {existingRequest && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  role="status"
+                  className={`mb-4 p-3 rounded-lg border text-sm flex items-start gap-2.5 ${
+                    existingRequest.status === 'approved'
+                      ? 'bg-slot-available-bg border-slot-available/30'
+                      : 'bg-slot-pending-bg border-slot-pending/20'
+                  }`}
+                >
+                  {existingRequest.status === 'approved' ? (
+                    <CircleCheck className="w-5 h-5 text-slot-available shrink-0" />
+                  ) : (
+                    <Hourglass className="w-5 h-5 text-slot-pending shrink-0" />
+                  )}
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {justSubmitted ? 'Request sent!' : existingRequest.status === 'approved' ? 'Your lunch is confirmed' : 'Your request is waiting for approval'}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {existingRequest.lunchTime} • {existingRequest.status === 'approved' ? 'Approved by your supervisor.' : 'You’ll see it in Today’s Schedule once approved.'} Only one slot per shift is allowed.
+                    </p>
+                  </div>
+                </motion.div>
               )}
 
               {/* SLOT GRID */}
-              {slotsVisible ? (
+              {!ready ? (
+                <div className="mb-5 grid grid-cols-2 sm:grid-cols-3 gap-3" aria-busy="true" aria-label="Loading slots">
+                  {[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-[74px] rounded-xl" />)}
+                </div>
+              ) : slotsVisible ? (
                 <div className="mb-5">
                   <label className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground mb-3">
                     <Clock className="w-4 h-4" />
                     Available Slots
                   </label>
+                  {!selectedEmployee && (
+                    <p className="-mt-1.5 mb-3 text-xs text-muted-foreground">Select your name first to choose a slot.</p>
+                  )}
 
                   <SlotGrid
                     onSelect={(range) => setSelectedSlot(range)}
@@ -266,9 +330,9 @@ export default function EmployeePage() {
                     </p>
                   </div>
 
-                  <Button onClick={handleSubmit} className="gap-2 shadow-md transition-transform hover:-translate-y-0.5">
-                    <Send className="w-4 h-4" />
-                    Submit Request
+                  <Button onClick={handleSubmit} loading={submitting} className="gap-2 shadow-md hover:-translate-y-0.5">
+                    {!submitting && <Send className="w-4 h-4" />}
+                    {submitting ? 'Sending…' : 'Submit Request'}
                   </Button>
                 </motion.div>
               )}

@@ -3,9 +3,17 @@ import { LunchRequest, ShiftName } from '@/types/lunch';
 import { supabase } from '@/integrations/supabase/client';
 import { getShiftDate, localYmd } from '@/lib/shifts';
 
+/** Thrown when the database change worked but Google Sheets could not be updated. */
+export class SheetSyncError extends Error {
+  constructor(message = 'Saved, but Google Sheets did not update') {
+    super(message);
+    this.name = 'SheetSyncError';
+  }
+}
+
 interface AppState {
   activeShift: ShiftName;
-  setActiveShift: (s: ShiftName) => void;
+  setActiveShift: (s: ShiftName) => Promise<void>;
   requests: LunchRequest[];
   addRequest: (employeeName: string, lunchTime: string) => Promise<void>;
   approveRequest: (id: string) => Promise<void>;
@@ -19,6 +27,8 @@ interface AppState {
   updateEmployee: (oldName: string, newName: string) => Promise<void>;
   deleteEmployee: (name: string) => Promise<void>;
   loading: boolean;
+  /** True once employees, settings and today's requests have all loaded. */
+  ready: boolean;
   spreadsheetId: string;
   setSpreadsheetId: (id: string) => Promise<void>;
   slotsVisible: boolean;
@@ -37,6 +47,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<LunchRequest[]>([]);
   const [employees, setEmployees] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [employeesLoaded, setEmployeesLoaded] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [spreadsheetId, setSpreadsheetIdLocal] = useState('');
   const [slotsVisible, setSlotsVisibleLocal] = useState(false);
   const [maxPerSlot, setMaxPerSlotState] = useState<Record<ShiftName, number>>({
@@ -53,6 +65,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const loadEmployees = () => {
       supabase.from('employees').select('name').order('name').then(({ data }) => {
         if (data) setEmployees(data.map(e => e.name));
+        setEmployeesLoaded(true);
       });
     };
     loadEmployees();
@@ -68,19 +81,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Load active shift
   useEffect(() => {
-    supabase.from('app_settings').select('value').eq('key', 'active_shift').single().then(({ data }) => {
+    const pShift = supabase.from('app_settings').select('value').eq('key', 'active_shift').single().then(({ data }) => {
       if (data) setActiveShiftLocal(data.value as ShiftName);
     });
 
-    supabase.from('app_settings').select('value').eq('key', 'spreadsheet_id').single().then(({ data }) => {
+    const pSheet = supabase.from('app_settings').select('value').eq('key', 'spreadsheet_id').single().then(({ data }) => {
       if (data) setSpreadsheetIdLocal(data.value);
     });
 
-    supabase.from('app_settings').select('value').eq('key', 'slots_visible').single().then(({ data }) => {
+    const pSlots = supabase.from('app_settings').select('value').eq('key', 'slots_visible').single().then(({ data }) => {
       if (data) setSlotsVisibleLocal(data.value === 'true');
     });
 
-    supabase.from('app_settings').select('key,value').in('key', [
+    const pCapacity = supabase.from('app_settings').select('key,value').in('key', [
       'max_per_slot_night', 'max_per_slot_morning', 'max_per_slot_afternoon',
     ]).then(({ data }) => {
       if (data) {
@@ -93,6 +106,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setMaxPerSlotState(next);
       }
     });
+
+    Promise.allSettled([pShift, pSheet, pSlots, pCapacity]).then(() => setSettingsLoaded(true));
 
     const channel = supabase.channel('settings-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, (payload) => {
@@ -170,7 +185,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setActiveShift = useCallback(async (s: ShiftName) => {
     setActiveShiftLocal(s);
-    await supabase.from('app_settings').update({ value: s, updated_at: new Date().toISOString() }).eq('key', 'active_shift');
+    const { error } = await supabase.from('app_settings').update({ value: s, updated_at: new Date().toISOString() }).eq('key', 'active_shift');
+    if (error) throw new Error(error.message);
   }, []);
 
   const addRequest = useCallback(async (employeeName: string, lunchTime: string) => {
@@ -196,7 +212,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [spreadsheetId]);
 
   const syncToSheets = useCallback(async (rows: string[][], replace?: { shift: ShiftName; date: string }) => {
-    if (!spreadsheetId || (rows.length === 0 && !replace)) return;
+    if (!spreadsheetId || (rows.length === 0 && !replace)) return true;
     const sheetId = getResolvedSheetId();
     // Retry once — a transient failure used to silently drop names from the sheet.
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -204,13 +220,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.functions.invoke('sync-to-sheets', {
           body: { spreadsheetId: sheetId, rows, replace },
         });
-        if (!error) return;
+        if (!error) return true;
         console.error('Sheet sync error:', error);
       } catch (e) {
         console.error('Failed to sync to sheets:', e);
       }
       if (attempt === 0) await new Promise(res => setTimeout(res, 1200));
     }
+    return false;
   }, [spreadsheetId, getResolvedSheetId]);
 
   // Replace the sheet's rows for a shift/date with the authoritative approved set from the
@@ -223,9 +240,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .eq('shift', shift)
       .eq('date', date)
       .eq('status', 'approved');
-    if (error || !data) return 0;
+    if (error || !data) throw new SheetSyncError();
     const rows = data.map(r => [r.date, r.shift, r.employee_name, r.lunch_time, 'approved', r.created_at]);
-    await syncToSheets(rows, { shift, date });
+    const synced = await syncToSheets(rows, { shift, date });
+    if (!synced) throw new SheetSyncError();
     return rows.length;
   }, [spreadsheetId, syncToSheets]);
 
@@ -236,7 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .eq('id', id)
       .select('shift,date')
       .single();
-    if (error || !data) return;
+    if (error || !data) throw new Error(error?.message || 'Request not found');
     await syncShiftFromDb(data.shift as ShiftName, data.date);
   }, [syncShiftFromDb]);
 
@@ -245,18 +263,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (pending.length === 0) return;
 
     const ids = pending.map(r => r.id);
-    await supabase.from('lunch_requests').update({ status: 'approved' }).in('id', ids);
+    const { error } = await supabase.from('lunch_requests').update({ status: 'approved' }).in('id', ids);
+    if (error) throw new Error(error.message);
     await syncShiftFromDb(activeShift, shiftDate);
   }, [requests, activeShift, shiftDate, syncShiftFromDb]);
 
   const setSpreadsheetId = useCallback(async (id: string) => {
+    const { error } = await supabase.from('app_settings').upsert({ key: 'spreadsheet_id', value: id, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) throw new Error(error.message);
     setSpreadsheetIdLocal(id);
-    await supabase.from('app_settings').upsert({ key: 'spreadsheet_id', value: id, updated_at: new Date().toISOString() }, { onConflict: 'key' });
   }, []);
 
   const setSlotsVisible = useCallback(async (visible: boolean) => {
     setSlotsVisibleLocal(visible);
-    await supabase.from('app_settings').upsert({ key: 'slots_visible', value: String(visible), updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    const { error } = await supabase.from('app_settings').upsert({ key: 'slots_visible', value: String(visible), updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) {
+      setSlotsVisibleLocal(!visible);
+      throw new Error(error.message);
+    }
   }, []);
 
   const regenerateSheet = useCallback(async () => {
@@ -277,11 +301,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [spreadsheetId, getResolvedSheetId, requests, today, tomorrow]);
 
   const rejectRequest = useCallback(async (id: string) => {
-    await supabase.from('lunch_requests').update({ status: 'rejected' }).eq('id', id);
+    const { error } = await supabase.from('lunch_requests').update({ status: 'rejected' }).eq('id', id);
+    if (error) throw new Error(error.message);
   }, []);
 
   const deleteRequest = useCallback(async (id: string) => {
-    const { data } = await supabase.from('lunch_requests').delete().eq('id', id).select('shift,date,status');
+    const { data, error } = await supabase.from('lunch_requests').delete().eq('id', id).select('shift,date,status');
+    if (error) throw new Error(error.message);
     const removed = data?.[0];
     if (removed?.status === 'approved') {
       await syncShiftFromDb(removed.shift as ShiftName, removed.date);
@@ -290,7 +316,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetSchedule = useCallback(async () => {
     // Wipe both today's day-shifts and tomorrow's night-shift records
-    await supabase.from('lunch_requests').delete().in('date', [today, tomorrow]);
+    const { error } = await supabase.from('lunch_requests').delete().in('date', [today, tomorrow]);
+    if (error) throw new Error(error.message);
   }, [today, tomorrow]);
 
   const getSlotCount = useCallback((lunchTime: string) => {
@@ -304,24 +331,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Employee CRUD
   const addEmployee = useCallback(async (name: string) => {
-    await supabase.from('employees').insert({ name });
+    const { error } = await supabase.from('employees').insert({ name });
+    if (error) throw new Error(error.message);
   }, []);
 
   const updateEmployee = useCallback(async (oldName: string, newName: string) => {
-    await supabase.from('employees').update({ name: newName }).eq('name', oldName);
+    const { error } = await supabase.from('employees').update({ name: newName }).eq('name', oldName);
+    if (error) throw new Error(error.message);
   }, []);
 
   const deleteEmployee = useCallback(async (name: string) => {
-    await supabase.from('employees').delete().eq('name', name);
+    const { error } = await supabase.from('employees').delete().eq('name', name);
+    if (error) throw new Error(error.message);
   }, []);
 
   const setMaxPerSlot = useCallback(async (shift: ShiftName, value: number) => {
     const clamped = Math.min(10, Math.max(1, Math.round(value)));
     setMaxPerSlotState(prev => ({ ...prev, [shift]: clamped }));
-    await supabase.from('app_settings').upsert(
+    const { error } = await supabase.from('app_settings').upsert(
       { key: `max_per_slot_${shift}`, value: String(clamped), updated_at: new Date().toISOString() },
       { onConflict: 'key' }
     );
+    if (error) throw new Error(error.message);
   }, []);
 
   const getMaxPerSlot = useCallback((shift: ShiftName) => maxPerSlot[shift] ?? 3, [maxPerSlot]);
@@ -338,6 +369,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetSchedule, deleteRequest, getSlotCount,
       employees, addEmployee, updateEmployee, deleteEmployee,
       loading,
+      ready: !loading && employeesLoaded && settingsLoaded,
       spreadsheetId, setSpreadsheetId,
       slotsVisible, setSlotsVisible,
       regenerateSheet,
