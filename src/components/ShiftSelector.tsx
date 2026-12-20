@@ -31,7 +31,7 @@ export function ShiftSelector() {
   };
 
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Active shift">
+    <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:flex-wrap sm:w-auto" role="group" aria-label="Active shift">
       {(Object.keys(SHIFTS) as ShiftName[]).map(key => {
         const shift = SHIFTS[key];
         const Icon = shiftIcons[key];
@@ -45,7 +45,7 @@ export function ShiftSelector() {
             onClick={() => select(key)}
             disabled={!!switching}
             aria-pressed={isActive}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 active:scale-[0.97] disabled:cursor-wait ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 min-h-[52px] sm:min-h-0 rounded-xl text-xs sm:text-sm text-center leading-tight font-medium transition-all duration-200 active:scale-[0.97] disabled:cursor-wait ${
               isActive
                 ? 'bg-primary text-primary-foreground shadow-md'
                 : 'bg-card text-muted-foreground hover:bg-secondary hover:text-foreground border'
