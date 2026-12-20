@@ -70,8 +70,16 @@
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
+  }
+
+  ::selection {
+    background-color: hsl(var(--primary) / 0.35);
   }
 
   h1, h2, h3, h4, h5, h6 {

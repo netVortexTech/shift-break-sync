@@ -33,8 +33,8 @@ const FIX_SHEETS: Guide = {
   steps: [
     {
       icon: Settings,
-      en: { title: 'Open Settings', body: 'In the Supervisor Dashboard, click the Settings tab (next to Requests and Schedule).' },
-      sw: { title: 'Fungua Settings', body: 'Kwenye Supervisor Dashboard, bonyeza tab ya Settings (karibu na Requests na Schedule).' },
+      en: { title: 'Open Settings', body: 'In the Supervisor Dashboard, click Settings in the sidebar (under Requests and Schedule).' },
+      sw: { title: 'Fungua Settings', body: 'Kwenye Supervisor Dashboard, bonyeza Settings kwenye menyu ya pembeni (chini ya Requests na Schedule).' },
     },
     {
       icon: LinkIcon,
@@ -107,8 +107,8 @@ const GUIDES: Guide[] = [
     steps: [
       {
         icon: ClipboardList,
-        en: { title: 'Open the Requests tab', body: 'Click Requests. The badge on the tab shows how many are still pending.' },
-        sw: { title: 'Fungua tab ya Requests', body: 'Bonyeza Requests. Namba kwenye tab inaonyesha maombi yanayosubiri.' },
+        en: { title: 'Open Requests', body: 'Click Requests in the sidebar. The badge next to it shows how many are still pending.' },
+        sw: { title: 'Fungua Requests', body: 'Bonyeza Requests kwenye menyu ya pembeni. Namba iliyo pembeni yake inaonyesha maombi yanayosubiri.' },
       },
       {
         icon: CheckCircle2,
@@ -122,8 +122,8 @@ const GUIDES: Guide[] = [
       },
       {
         icon: FileSpreadsheet,
-        en: { title: 'What happens after approval', body: 'Approved breaks move to the Schedule tab and are pushed to Google Sheets automatically under the correct shift and date.' },
-        sw: { title: 'Kinachotokea baada ya kuidhinisha', body: 'Majina yaliyoidhinishwa yanaingia tab ya Schedule na yanatumwa kwenye Google Sheets kwenye shift na tarehe sahihi.' },
+        en: { title: 'What happens after approval', body: 'Approved breaks move to Schedule and are pushed to Google Sheets automatically under the correct shift and date.' },
+        sw: { title: 'Kinachotokea baada ya kuidhinisha', body: 'Majina yaliyoidhinishwa yanaingia kwenye Schedule na yanatumwa kwenye Google Sheets kwenye shift na tarehe sahihi.' },
       },
     ],
   },
@@ -175,8 +175,8 @@ const GUIDES: Guide[] = [
     steps: [
       {
         icon: Settings,
-        en: { title: 'Go to Settings → Slot Capacity', body: 'Open the Settings tab and find the Slot Capacity card listing Night, Morning and Afternoon.' },
-        sw: { title: 'Nenda Settings → Slot Capacity', body: 'Fungua tab ya Settings na utaona kadi ya Slot Capacity ikiwa na Night, Morning na Afternoon.' },
+        en: { title: 'Go to Settings → Slot Capacity', body: 'Open Settings in the sidebar and find the Slot Capacity card listing Night, Morning and Afternoon.' },
+        sw: { title: 'Nenda Settings → Slot Capacity', body: 'Fungua Settings kwenye menyu ya pembeni na utaona kadi ya Slot Capacity ikiwa na Night, Morning na Afternoon.' },
       },
       {
         icon: UsersRound,
@@ -227,8 +227,8 @@ const GUIDES: Guide[] = [
     steps: [
       {
         icon: CalendarCheck,
-        en: { title: 'Open the Schedule tab', body: 'The Schedule tab shows today\'s confirmed lunch breaks for the selected shift, grouped by time slot.' },
-        sw: { title: 'Fungua tab ya Schedule', body: 'Tab ya Schedule inaonyesha lunch breaks zilizothibitishwa kwa shift iliyochaguliwa, kwa kila muda.' },
+        en: { title: 'Open Schedule', body: 'Schedule (in the sidebar) shows today\'s confirmed lunch breaks for the selected shift, grouped by time slot.' },
+        sw: { title: 'Fungua Schedule', body: 'Schedule (kwenye menyu ya pembeni) inaonyesha lunch breaks zilizothibitishwa kwa shift iliyochaguliwa, kwa kila muda.' },
       },
       {
         icon: Users,
@@ -245,8 +245,8 @@ const GUIDES: Guide[] = [
     steps: [
       {
         icon: Users,
-        en: { title: 'Supervisors', body: 'In the Team tab you can approve or revoke supervisor access, and see who is online or offline.' },
-        sw: { title: 'Wasimamizi', body: 'Kwenye tab ya Team unaweza kuidhinisha au kufuta ruhusa za supervisor, na kuona yupo online au offline.' },
+        en: { title: 'Supervisors', body: 'In Team (in the sidebar) you can approve or revoke supervisor access, and see who is online or offline.' },
+        sw: { title: 'Wasimamizi', body: 'Kwenye Team (menyu ya pembeni) unaweza kuidhinisha au kufuta ruhusa za supervisor, na kuona yupo online au offline.' },
       },
       {
         icon: Users,
