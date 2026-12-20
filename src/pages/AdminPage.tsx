@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { Shield, RotateCcw, ClipboardList, CalendarCheck, Link as LinkIcon, FileSpreadsheet, LogOut, CheckCheck, Users, Eye, EyeOff, Home, ShieldCheck, RefreshCw, UsersRound, Minus, Plus, GraduationCap } from 'lucide-react';
+import { RotateCcw, ClipboardList, CalendarCheck, Link as LinkIcon, FileSpreadsheet, LogOut, CheckCheck, Users, Eye, EyeOff, Home, ShieldCheck, RefreshCw, UsersRound, Minus, Plus, GraduationCap } from 'lucide-react';
 import type { ShiftName } from '@/types/lunch';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -73,9 +73,7 @@ export default function AdminPage() {
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
-                <Shield className="w-5 h-5" />
-              </div>
+              <img src="/betpawa-logo.svg" alt="betPawa" className="w-12 h-12 shrink-0" />
               <div>
                 <h1 className="font-heading text-xl font-bold leading-tight">Supervisor Dashboard</h1>
                 <p className="text-header-foreground/60 text-xs">
