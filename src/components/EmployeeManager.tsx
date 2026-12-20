@@ -275,7 +275,7 @@ export function EmployeeManager() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                        className="h-9 w-9 sm:h-7 sm:w-7 p-0 text-muted-foreground hover:text-foreground"
                         onClick={() => startEdit(name)}
                         disabled={busy}
                         aria-label={`Rename ${name}`}
@@ -285,7 +285,7 @@ export function EmployeeManager() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                        className="h-9 w-9 sm:h-7 sm:w-7 p-0 text-muted-foreground hover:text-destructive"
                         onClick={() => setToDelete(name)}
                         disabled={busy}
                         aria-label={`Remove ${name}`}

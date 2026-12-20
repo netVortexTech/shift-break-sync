@@ -24,7 +24,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { ShiftName } from '@/types/lunch';
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { TourDialog, useTrainingGuide } from '@/components/TrainingGuide';
 
 type Section = 'requests' | 'schedule' | 'settings' | 'team';
@@ -38,9 +38,9 @@ const SECTIONS: { id: Section; label: string; description: string; icon: LucideI
 
 const SHIFT_ICONS: Partial<Record<ShiftName, LucideIcon>> = { night: Moon, morning: Sun, afternoon: Sunset };
 
-function readSectionFromHash(): Section {
-  const hash = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
-  return SECTIONS.some(s => s.id === hash) ? (hash as Section) : 'requests';
+function sectionFromHash(hash: string): Section {
+  const id = hash.replace('#', '');
+  return SECTIONS.some(s => s.id === id) ? (id as Section) : 'requests';
 }
 
 type SidebarProps = {
@@ -138,7 +138,10 @@ export default function AdminPage() {
   const [sheetInput, setSheetInput] = useState(spreadsheetId);
   const [regenerating, setRegenerating] = useState(false);
   const [resyncing, setResyncing] = useState(false);
-  const [section, setSection] = useState<Section>(readSectionFromHash);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The section lives in the URL hash, so the phone/browser Back button moves between sections.
+  const section = sectionFromHash(location.hash);
   const [menuOpen, setMenuOpen] = useState(false);
   const [approving, setApproving] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -161,13 +164,8 @@ export default function AdminPage() {
   }, [current.label]);
 
   const selectSection = (next: Section) => {
-    setSection(next);
     setMenuOpen(false);
-    try {
-      window.history.replaceState(null, '', `#${next}`);
-    } catch {
-      // ignore — the section still switches
-    }
+    if (next !== section) navigate({ hash: `#${next}` });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -314,8 +312,8 @@ export default function AdminPage() {
             <img src="/betpawa-logo.svg" alt="betPawa" className="w-9 h-9 shrink-0 lg:hidden" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>Supervisor Dashboard</span>
-                <ChevronRight className="w-3 h-3" />
+                <span className="hidden sm:inline">Supervisor Dashboard</span>
+                <ChevronRight className="hidden sm:block w-3 h-3" />
                 <span className="font-medium text-foreground">{current.label}</span>
               </div>
               <p className="text-xs text-muted-foreground truncate">
@@ -331,7 +329,7 @@ export default function AdminPage() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl px-4 lg:px-8 py-6 space-y-6">
+        <main className="flex-1 w-full max-w-6xl px-4 lg:px-8 pt-6 pb-28 lg:pb-6 space-y-6">
           {/* Page title */}
           <div className="flex items-start gap-3">
             <div className="w-11 h-11 rounded-xl bg-header text-primary flex items-center justify-center shadow-sm">
@@ -345,7 +343,7 @@ export default function AdminPage() {
 
           {/* Controls Bar */}
           <div className="flex items-center justify-between flex-wrap gap-3 rounded-2xl border bg-card p-3 shadow-sm">
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
               <ShiftSelector />
               <div className="flex items-center gap-2 bg-background border rounded-lg px-3 py-2">
                 {slotsVisible ? <Eye className="w-4 h-4 text-slot-available" /> : <EyeOff className="w-4 h-4 text-muted-foreground" />}
@@ -358,8 +356,8 @@ export default function AdminPage() {
                 />
               </div>
             </div>
-            <div className="flex gap-2 flex-wrap">
-              <Button size="sm" onClick={handleBulkApprove} loading={approving} disabled={pendingCount === 0} className="h-9 gap-1.5">
+            <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:w-auto">
+              <Button size="sm" onClick={handleBulkApprove} loading={approving} disabled={pendingCount === 0} className="col-span-2 h-10 sm:h-9 gap-1.5">
                 {!approving && <CheckCheck className="w-4 h-4" />}
                 {approving ? 'Approving…' : `Approve All (${pendingCount})`}
               </Button>
@@ -367,7 +365,7 @@ export default function AdminPage() {
                 size="sm"
                 variant="outline"
                 disabled={resyncing}
-                className="h-9 gap-1.5"
+                className="h-10 sm:h-9 gap-1.5"
                 onClick={async () => {
                   setResyncing(true);
                   try {
@@ -381,9 +379,14 @@ export default function AdminPage() {
                 }}
               >
                 <RefreshCw className={`w-4 h-4 ${resyncing ? 'animate-spin' : ''}`} />
-                {resyncing ? 'Re-syncing…' : `Re-sync ${SHIFTS[activeShift].label}`}
+                {resyncing ? 'Re-syncing…' : (
+                  <>
+                    <span className="sm:hidden">Re-sync</span>
+                    <span className="hidden sm:inline">{`Re-sync ${SHIFTS[activeShift].label}`}</span>
+                  </>
+                )}
               </Button>
-              <Button variant="destructive" size="sm" onClick={() => setResetOpen(true)} className="h-9 gap-1.5">
+              <Button variant="destructive" size="sm" onClick={() => setResetOpen(true)} className="h-10 sm:h-9 gap-1.5">
                 <RotateCcw className="w-4 h-4" />
                 Reset
               </Button>
@@ -610,6 +613,47 @@ export default function AdminPage() {
             </motion.div>
           </AnimatePresence>
         </main>
+
+        {/* Bottom navigation — phones and tablets */}
+        <nav
+          className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-header text-header-foreground border-t-4 border-primary pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.4)]"
+          aria-label="Dashboard sections"
+        >
+          <div className="grid grid-cols-4">
+            {SECTIONS.map(s => {
+              const Icon = s.icon;
+              const active = s.id === section;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => selectSection(s.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] text-[11px] font-medium transition-colors active:scale-95 ${
+                    active ? 'text-primary' : 'text-header-foreground/70 hover:text-header-foreground'
+                  }`}
+                >
+                  <span className="relative flex items-center justify-center w-12 h-7 rounded-full">
+                    {active && (
+                      <motion.span
+                        layoutId="bottom-nav-active"
+                        className="absolute inset-0 rounded-full bg-primary/20"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      />
+                    )}
+                    <Icon className="relative w-5 h-5" />
+                    {s.id === 'requests' && pendingCount > 0 && (
+                      <span className="absolute -top-1 right-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </span>
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import { SHIFTS } from '@/lib/shifts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { CalendarCheck, Send, Shield, EyeOff, Search, UserRound, Check, Clock, ListChecks, CalendarDays, Hourglass, CircleCheck, Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getShiftDate } from '@/lib/shifts';
@@ -91,7 +91,7 @@ export default function EmployeePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className={`min-h-screen bg-background flex flex-col ${selectedSlot ? 'pb-24 sm:pb-0' : ''}`}>
       <WelcomeParticles area="site" />
 
       {/* Header */}
@@ -140,6 +140,14 @@ export default function EmployeePage() {
             </span>
             {!ready ? 'Checking booking status…' : slotsVisible ? 'Booking open' : 'Booking not open yet'}
           </div>
+          <button
+            type="button"
+            onClick={() => document.getElementById('todays-schedule')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border bg-card transition-colors hover:border-primary active:scale-95"
+          >
+            <ListChecks className="w-3.5 h-3.5" />
+            Today's schedule
+          </button>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6 items-start">
@@ -180,7 +188,7 @@ export default function EmployeePage() {
                   Your Name
                 </label>
 
-                <div className="relative w-full max-w-xs">
+                <div className="relative w-full sm:max-w-xs">
                   <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
                     id="employee-search"
@@ -321,7 +329,7 @@ export default function EmployeePage() {
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-primary/10 border border-primary/40"
+                  className="hidden sm:flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-primary/10 border border-primary/40"
                 >
                   <div>
                     <p className="text-sm text-muted-foreground">Selected slot</p>
@@ -340,7 +348,7 @@ export default function EmployeePage() {
           </div>
 
           {/* RIGHT SIDE */}
-          <div className="lg:sticky lg:top-6">
+          <div id="todays-schedule" className="scroll-mt-4 lg:sticky lg:top-6">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -357,6 +365,28 @@ export default function EmployeePage() {
           </div>
         </div>
       </div>
+
+      {/* Submit bar — phones */}
+      <AnimatePresence>
+        {selectedSlot && (
+          <motion.div
+            initial={{ y: 120 }}
+            animate={{ y: 0 }}
+            exit={{ y: 120 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 36 }}
+            className="sm:hidden fixed inset-x-0 bottom-0 z-40 border-t-4 border-primary bg-header text-header-foreground px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.4)]"
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] text-header-foreground/70">Selected slot</p>
+              <p className="font-heading font-semibold truncate">{selectedSlot}</p>
+            </div>
+            <Button onClick={handleSubmit} loading={submitting} className="h-11 px-5 gap-2 shrink-0">
+              {!submitting && <Send className="w-4 h-4" />}
+              {submitting ? 'Sending…' : 'Submit'}
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Footer */}
       <footer className="border-t bg-card/60">

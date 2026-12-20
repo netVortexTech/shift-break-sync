@@ -83,11 +83,11 @@ export function PendingRequests() {
                   {req.lunchTime}
                 </p>
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex gap-1.5 w-full sm:w-auto">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 gap-1 border-slot-available/50 text-slot-available hover:bg-slot-available-bg hover:text-slot-available"
+                  className="h-10 sm:h-8 flex-1 sm:flex-none gap-1 border-slot-available/50 text-slot-available hover:bg-slot-available-bg hover:text-slot-available"
                   loading={action === 'approve'}
                   disabled={!!action}
                   onClick={() => handle(req.id, req.employeeName, req.lunchTime, 'approve')}
@@ -99,7 +99,7 @@ export function PendingRequests() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 gap-1 border-destructive/50 text-destructive hover:bg-slot-full-bg hover:text-destructive"
+                  className="h-10 sm:h-8 flex-1 sm:flex-none gap-1 border-destructive/50 text-destructive hover:bg-slot-full-bg hover:text-destructive"
                   loading={action === 'reject'}
                   disabled={!!action}
                   onClick={() => handle(req.id, req.employeeName, req.lunchTime, 'reject')}

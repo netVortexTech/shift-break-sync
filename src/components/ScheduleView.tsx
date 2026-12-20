@@ -97,7 +97,7 @@ export function ScheduleView({ allowDelete = false }: ScheduleViewProps) {
                   <button
                     type="button"
                     onClick={() => setToRemove({ id: emp.id, name: emp.employeeName, range: group.range })}
-                    className="p-1 rounded transition-all hover:bg-destructive/10 hover:text-destructive active:scale-90 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                    className="p-2 -m-1 sm:p-1 sm:m-0 rounded transition-all hover:bg-destructive/10 hover:text-destructive active:scale-90 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                     title="Remove from slot"
                     aria-label={`Remove ${emp.employeeName} from ${group.range}`}
                   >
