@@ -195,7 +195,7 @@ export function AdminManager() {
                 </div>
               </div>
             </div>
-            <div className="shrink-0">
+            <div className="shrink-0 w-full sm:w-auto flex justify-end">
               {isMe ? (
                 <span className="text-xs text-muted-foreground italic">You</span>
               ) : (
