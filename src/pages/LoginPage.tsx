@@ -8,6 +8,7 @@ import { LogIn, Home, Mail, Lock, ClipboardList, CalendarCheck, FileSpreadsheet,
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { MadeBy } from '@/components/MadeBy';
 
 const FEATURES = [
   { icon: ClipboardList, text: 'Approve lunch requests in one click' },
@@ -70,7 +71,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background lg:grid lg:grid-cols-2">
+    <div className="relative min-h-screen bg-background lg:grid lg:grid-cols-2">
       {/* Brand panel (desktop) */}
       <div className="hidden lg:flex relative overflow-hidden bg-header text-header-foreground p-12 flex-col justify-between border-r-4 border-primary">
         <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
@@ -108,8 +109,13 @@ export default function LoginPage() {
           </ul>
         </motion.div>
 
-        <p className="relative text-xs text-header-foreground/50">For betPawa supervisors only</p>
+        <div className="relative space-y-2">
+          <p className="text-xs text-header-foreground/50">For betPawa supervisors only</p>
+          <MadeBy tone="dark" />
+        </div>
       </div>
+
+      <MadeBy className="lg:hidden absolute bottom-3 left-4" />
 
       {/* Form */}
       <div className="flex items-center justify-center px-4 py-10">

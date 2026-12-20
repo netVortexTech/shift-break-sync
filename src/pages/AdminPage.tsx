@@ -7,6 +7,7 @@ import { EmployeeManager } from '@/components/EmployeeManager';
 import { AdminManager } from '@/components/AdminManager';
 import { WelcomeParticles } from '@/components/WelcomeParticles';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { MadeBy } from '@/components/MadeBy';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SHIFTS, getShiftDate } from '@/lib/shifts';
 import { Button } from '@/components/ui/button';
@@ -126,6 +127,7 @@ function SidebarContent({ idPrefix, section, pendingCount, onSelect, onStartTour
           <LogOut className="w-4 h-4" />
           Sign Out
         </button>
+        <MadeBy tone="dark" className="px-3 pt-3" />
       </div>
     </div>
   );
@@ -612,6 +614,8 @@ export default function AdminPage() {
               )}
             </motion.div>
           </AnimatePresence>
+
+          <MadeBy className="lg:hidden pt-2" />
         </main>
 
         {/* Bottom navigation — phones and tablets */}
